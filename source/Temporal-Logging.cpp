@@ -345,7 +345,7 @@ void Temporal::DumpTag(Tag const& t) {
 
    // Write the tag contents                                            
    bool unused = true;
-   DumpInner(static_cast<Many const&>(t), separated, unused);
+   DumpInner(t.GetData(), separated, unused);
 
    // Close the scope                                                   
    if (separated) {

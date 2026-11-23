@@ -385,7 +385,7 @@ void MissingFuture::Commit(Many const& linked, Temporal& flow) {
 
 /// Just a helper function for logging                                        
 template<class T> [[nodiscard]]
-decltype(auto) Missing::VerboseLinking(T const& what, const MissingFuture& context) {
+decltype(auto) Missing::VerboseLinking(T const& what, MissingFuture const& context) {
    #if VERBOSE_MISSING_ENABLED()
       if constexpr (Same<T, Tag>) {
          Logger::Verbose("Linking tag ");
@@ -423,7 +423,7 @@ decltype(auto) Missing::VerboseLinking(T const& what, const MissingFuture& conte
 ///   @param scope the scope to link                                          
 ///   @param context the future point we're using as past context             
 ///   @return the linked equivalent to the provided scope                     
-Many Missing::Link(Many const& scope, const MissingFuture& context) const {
+Many Missing::Link(Many const& scope, MissingFuture const& context) const {
    Many result;
    if (scope.IsOr())
       result.EnableOr();
@@ -451,20 +451,26 @@ Many Missing::Link(Many const& scope, const MissingFuture& context) const {
       [&](Tag const& tag) {
          // Link a tag                                                  
          auto _ = VerboseLinking(tag, context);
-         result << Tag::From(tag, Link(tag, context));
+         result << Tag::From(tag, Absorb,
+            Link(tag.GetData(), context)
+         );
       },
       [&](Recipe const& recipe) {
-         // Link a recipe                                            
+         // Link a recipe                                               
          auto _ = VerboseLinking(recipe, context);
-         result << Recipe::From(recipe, Link(recipe.GetDescriptor(), context));
+         result << Recipe::From(recipe, Absorb,
+            Link(recipe.GetDescriptor(), context)
+         );
       },
       [&](Verb const& verb) {
          // Link a verb                                                 
          auto _ = VerboseLinking(verb, context);
          auto source = Link(verb.GetLHS(), context);
-         result << Verb::From(verb, Link(verb.GetRHS(), context)).In(Abandon(source));
+         result << Verb::From(verb, Absorb,
+            Link(verb.GetRHS(), context)).In(Abandon(source)
+         );
       },
-      [&](const MissingPast& past) {
+      [&](MissingPast const& past) {
          // Replace a missing past point with provided context          
          auto _ = VerboseLinking(past, context);
          if (mPriority > past.mPriority) {
@@ -529,11 +535,11 @@ void Missing::RemapFutures(MissingFuture& context, Many const& stack) {
    // Flat if reached                                                   
    stack.ForEachRev(
       [&](Tag const& tag) {
-         // Nest inside tags                                          
+         // Nest inside tags                                            
          RemapFutures(context, tag.GetData());
       },
       [&](Recipe const& recipe) {
-         // Nest inside recipes                                      
+         // Nest inside recipes                                         
          RemapFutures(context, recipe.GetDescriptor());
       },
       [&](Verb const& verb) {
@@ -541,7 +547,7 @@ void Missing::RemapFutures(MissingFuture& context, Many const& stack) {
          RemapFutures(context, verb.GetRHS());
          RemapFutures(context, verb.GetLHS());
       },
-      [&](const MissingFuture& below_const) {
+      [&](MissingFuture const& below_const) {
          // Nest/register missing future points                         
          auto& below = const_cast<MissingFuture&>(below_const);
          below.mSuspended = false;

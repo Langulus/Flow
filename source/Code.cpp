@@ -667,14 +667,26 @@ auto OperatorParser::Peek(Code const& input) noexcept -> Serial::Operator {
       return Serial::Operator::Noop;
 
    const auto builtin = PeekBuiltin(input);
-   if (builtin != Serial::Operator::Noop)
-      return builtin;
+   if (builtin != Serial::Operator::Noop) {
+      // Some built-in operators are handled as verbs                   
+      switch(builtin) {
+         case Serial::Operator::And:
+         case Serial::Operator::Or:
+            return Serial::Operator::CustomOp;
+         default:
+            return builtin;
+      }
+   }
 
    #if LANGULUS_FEATURE(MANAGED_REFLECTION)
-   const auto word = Isolate(input);
-   auto found = RTTI::Registry::GetMetaVerbByToken(word);
-   if (found)
-      return Serial::Operator::CustomOp;
+      auto word = Isolate(input);
+      do {
+         auto found = RTTI::Registry::GetMetaVerbByToken(word);
+         if (found)
+            return Serial::Operator::CustomOp;
+         word = word.substr(0, word.size() - 1);
+      }
+      while(not word.empty() and IsOperator(*word.rbegin()));
    #endif
 
    return Serial::Operator::Noop;
@@ -697,7 +709,7 @@ Token OperatorParser::Isolate(Code const& input) noexcept {
       if (KeywordParser::Peek(relevant)
       or NumberParser::Peek(relevant)
       or SkippedParser::Peek(relevant)
-      or PeekBuiltin(relevant) != Serial::Operator::Noop)
+      /*or PeekBuiltin(relevant) != Serial::Operator::Noop*/)
          break;
       ++progress;
    }
@@ -758,13 +770,20 @@ size_t OperatorParser::Parse(
    }
    else {
       #if LANGULUS_FEATURE(MANAGED_REFLECTION)
-         // Handle a reflected verb                                     
-         const auto word = Isolate(input);
-         const auto found = RTTI::VMeta(RTTI::Registry::GetMetaVerbByToken(word));
+         RTTI::VMeta found;
+         auto word = Isolate(input);
+         do {
+            found = RTTI::Registry::GetMetaVerbByToken(word);
+            if (found)
+               break;
+            word = word.substr(0, word.size() - 1);
+         }
+         while(not word.empty() and IsOperator(*word.rbegin()));
 
+         // Handle a reflected verb                                     
          if (found.GetPrecedence() and priority >= found.GetPrecedence()) {
-            LglsVerboseFlow(Logger::Yellow, "Delaying reflected operator ", found, 
-                                    " due to a prioritized operation");
+            LglsVerboseFlow(Logger::Yellow, "Delaying reflected operator `", found, 
+                                             "` due to a prioritized operation");
             return 0;
          }
 
@@ -826,32 +845,36 @@ size_t OperatorParser::ParseContent(
 ///   @param rhs the content to insert                                        
 ///   @param lhs the place where the content will be inserted                 
 void OperatorParser::InsertContent(Many& rhs, Many& lhs) {
-   using RTTI::DMeta;
+   /*using RTTI::DMeta;
    using RTTI::TMeta;
-   using RTTI::VMeta;
+   using RTTI::VMeta;*/
 
-   if (not lhs.IsTyped() or not lhs) {
+   if (/*not lhs.IsTyped() or*/ not lhs) {
       // If output is untyped, we directly push content, regardless     
-      // if it's filled with something or not - a scope is a scope      
-      // If empty, just merge states                                    
-      const auto stateBackup = lhs.GetState();
-      lhs.ResetState();
+      // if it's filled with something or not - a scope is a scope.     
+      // If empty, it will just merge states.                           
+      //const auto stateBackup = lhs.GetState();
+      //lhs.ResetState();
       lhs.Compose(Move(rhs));
-      lhs.SetState(stateBackup);
+      //lhs.SetState(stateBackup);
       LglsVerbose(Flow, "Untyped content: ", Logger::Cyan, lhs);
    }
    else if (lhs.Is<DMeta>()) {
       // The content is for an uninstantiated data scope                
       const auto meta = lhs.AsAt<DMeta>(Index::Last);
-      LglsAssert((bool) meta, "Bad data id");
+      LglsAssert(meta, "Bad data id");
 
       if (meta.Is(MetaDataOf<Verb>())) {
+         // We are instantiating an undecided verb                      
          lhs.EraseAt(Index::Last);
-         lhs.Compose(Verb {Move(rhs)});
+         lhs.Compose(Verb {Absorb, Move(rhs)});
+         LglsVerbose(Flow, "Instantiated verb: ", Logger::Cyan, lhs);
       }
       else if (meta.Is(MetaDataOf<Tag>())) {
+         // We are instantiating an undecided tag                       
          lhs.EraseAt(Index::Last);
-         lhs.Compose(Tag {Move(rhs)});
+         lhs.Compose(Tag {Absorb, Move(rhs)});
+         LglsVerbose(Flow, "Instantiated tag: ", Logger::Cyan, lhs);
       }
       else if (not meta.GetProducer()) {
          if (not rhs and meta.GetDefaultConstructor()) {
@@ -861,10 +884,13 @@ void OperatorParser::InsertContent(Many& rhs, Many& lhs) {
             constExpr.Emplace();
             lhs.EraseAt(Index::Last);
             lhs.Compose(Abandon(constExpr));
+            LglsVerbose(Flow, "Instantiated default-constructed constexpr item: ", Logger::Cyan, lhs);
          }
          else {
             // Invoke the descriptor-constructor only if we have to     
-            Recipe outputConstruct {meta, Move(rhs)};
+            TODO();
+            LglsVerbose(Flow, "Instantiated describe-constructed constexpr item: ", Logger::Cyan, lhs);
+            /*Recipe outputConstruct {meta, Move(rhs)};
             Verbs::Create creator {&outputConstruct};
             if (creator.RunUnary()) {
                LglsVerbose(Flow, "Describe-constructed: ", Logger::Cyan, creator.GetOutput());
@@ -874,10 +900,16 @@ void OperatorParser::InsertContent(Many& rhs, Many& lhs) {
             }
 
             lhs.EraseAt(Index::Last);
-            lhs.Compose(Abandon(outputConstruct));
+            lhs.Compose(Abandon(outputConstruct));*/
          }
       }
-      LglsVerbose(Flow, "Constructed from DMeta: ", Logger::Cyan, lhs);
+      else {
+         // Producer available, creation is context dependent.          
+         // Instantiate a recipe for later.                             
+         lhs.EraseAt(Index::Last);
+         lhs.Compose(Recipe::Of(meta, Absorb, Move(rhs)));
+         LglsVerbose(Flow, "Instantiated recipe: ", Logger::Cyan, lhs);
+      }
    }
    else if (lhs.Is<VMeta>()) {
       // The content is for an uninstantiated verb scope                
@@ -894,7 +926,7 @@ void OperatorParser::InsertContent(Many& rhs, Many& lhs) {
       const auto meta = lhs.AsAt<TMeta>(Index::Last);
       LglsAssert((bool) meta, "Bad tag id");
 
-      auto tag = Tag::From(meta, Move(rhs));
+      auto tag = Tag::From(meta, Absorb, Move(rhs));
       lhs.EraseAt(Index::Last);
       lhs.Compose(Abandon(tag));
       LglsVerbose(Flow, "Constructed from TMeta: ", Logger::Cyan, lhs);
@@ -1149,7 +1181,8 @@ size_t OperatorParser::ParseReflected(
    if (optimize and not op.GetCharge().IsFlowDependent()) {
       //TODO sparse contexts/arguments should be considered impure and therefore flow-dependent
       // Try executing operator at compile-time                         
-      LglsVerboseFlowScoped("Attempting compile-time execution of {", op, '}');
+      LglsVerboseFlowScoped("Attempting compile-time execution of {", op,
+         "} (a.k.a. ", op.GetVerb().GetPositiveName(), ")");
 
       // Next-execute the argument first                                
       /*bool unusedSkipper = false;
@@ -1184,11 +1217,13 @@ size_t OperatorParser::ParseReflected(
                // The verb was executed at compile-time, so directly       
                // substitute LHS with the verb's output                    
                lhs = Move(op.GetOutput());
-               LglsVerboseFlow("Verb was executed at compile-time, resulting in {", lhs, '}');
+               LglsVerboseFlow(Logger::DarkGreen, "Verb was executed at compile-time, resulting in {", lhs, '}');
                return progress;
             }
+            else LglsVerbose(Warning, "Verb couldn't be run at compile-time (no satisfaction), and will propagate as: ", op);
+
          } catch(...) {
-            LglsVerbose(Error, "Verb can't be run at compile-time");
+            LglsVerbose(Error, "Verb can't be run at compile-time (exception), and will propagate as: ", op);
          }
          /*else {
             op.In(Abandon(opSrcBackup));
@@ -1248,9 +1283,8 @@ size_t ChargeParser::Parse(Code const& input, Charge& charge) {
 
       // Find the charge operator                                       
       auto op = ChargeParser::Peek(relevant);
-      LglsAssumeDev(op != Serial::Operator::Noop);
-      //if (op == Operator::NoOperator) //TODO we've peeked before entering this function, no?
-        // return progress;
+      if (op == Serial::Operator::Noop)
+         return progress;
 
       const auto token = GetOperatorToken(op);
       progress += token.size();

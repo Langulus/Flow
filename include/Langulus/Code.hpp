@@ -23,7 +23,10 @@ namespace Langulus::Flow
       using CTTI_ReflectAs = Code;
       using CTTI_Files     = Yes<"flow">;
       using CTTI_Bases     = Text;
+
       using Text::Text;
+      using Text::operator ==;
+      using Text::operator <=>;
 
       /// Construction from any kind of text that is an Annies container      
       template<CT::Text T> requires CT::Container<T>
@@ -71,14 +74,14 @@ namespace Langulus::CTTI
    };
 
    /// Rule for serializing Code to Text. Wraps it in {} symbols.             
-   template<>
-   struct SerializationRule<Annies::Text, Flow::Code> {
+   template<class T> requires Exact<Decay<T>, Flow::Code>
+   struct SerializationRule<Annies::Text, T> {
       using S = Serializer<Annies::Text>;
       using Context = typename S::Context;
 
-      static void Serialize(Flow::Code const& item, Annies::Text& out, Context*) {
+      static void Serialize(ConstAll<T&> item, Annies::Text& out, Context*) {
          out += Serial::OpenCode.Token;
-         out += item;
+         out += static_cast<Annies::Text const&>(DenseCast(item));
          out += Serial::CloseCode.Token;
       }
    };

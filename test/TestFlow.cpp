@@ -134,9 +134,9 @@ SCENARIO("Parsing scripts with corner cases") {
       }
    }
 
-   GIVEN("The script: `thing` associate { Thing(past?, future?) }") {
-      const auto code = "`thing` associate { Thing(past?, future?) }"_code;
-      Many const required = Verbs::Associate {" Thing(past?, future?) "_code}.In("thing"_txt);
+   GIVEN("The script: `thing` associate { Entity(past?, future?) }") {
+      const auto code = "`thing` associate { Entity(past?, future?) }"_code;
+      Many const required = Verbs::Associate {" Entity(past?, future?) "_code}.In("thing"_txt);
 
       WHEN("Parsed") {
          const auto parsed = code.Parse();
@@ -147,7 +147,7 @@ SCENARIO("Parsing scripts with corner cases") {
 
    GIVEN("The script: `things` associate(\"thing\", `plural`)") {
       const auto code = "`things` associate(\"thing\", `plural`)"_code;
-      Many const required = Verbs::Associate {"thing", "plural"}.In("things"_txt);
+      Many const required = Verbs::Associate {"thing"_txt, "plural"_txt}.In("things"_txt);
 
       WHEN("Parsed") {
          const auto parsed = code.Parse();
@@ -158,7 +158,7 @@ SCENARIO("Parsing scripts with corner cases") {
 
    GIVEN("The script: `things` = (\"thing\", `plural`)") {
       const auto code = "`things` = (\"thing\", `plural`)"_code;
-      Many const required = Verbs::Associate {"thing", "plural"}.In("things"_txt);
+      Many const required = Verbs::Associate {"thing"_txt, "plural"_txt}.In("things"_txt);
 
       WHEN("Parsed") {
          const auto parsed = code.Parse();
@@ -175,7 +175,7 @@ SCENARIO("Parsing scripts with corner cases") {
          "and"_txt
       };
       argument.EnableOr();
-      Many const required = Verbs::Associate {argument}.In(',');
+      Many const required = Verbs::Associate {Absorb, argument}.In(',');
 
       WHEN("Parsed") {
          const auto parsed = code.Parse();

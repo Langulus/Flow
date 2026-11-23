@@ -5,6 +5,7 @@
 ///                                                                           
 /// SPDX-License-Identifier: GPL-3.0-or-later                                 
 ///                                                                           
+#include <Langulus/Logger.hpp>
 #include <Langulus/Flow/Missing.hpp>
 #include <Langulus/Flow/Redundant.hpp>
 
@@ -84,14 +85,14 @@ bool ExecuteAND(
             }
 
             Many local;
-            if (not Flow::Execute(tag, environment, local, integrate, skipVerbs, silent)) {
+            if (not Flow::Execute(tag.GetData(), environment, local, integrate, skipVerbs, silent)) {
                if (silent)
                   throw Exception("Tag AND failure");
                else
                   LglsError("Tag AND failure: ", flow);
             }
 
-            output.Compose(Tag::From(tag, Abandon(local)));
+            output.Compose(Tag::From(tag, Absorb, Abandon(local)));
          },
          [&](Recipe const& recipe) {
             // Nest if recipes, but retain each recipe                  
@@ -105,14 +106,14 @@ bool ExecuteAND(
                   LglsError("Recipe AND failure: ", flow);
             }
 
-            auto solved = Recipe::From(recipe, Abandon(local));
+            auto solved = Recipe::From(recipe, Absorb, Abandon(local));
 
             // We can attempt an implicit Verbs::Create to make         
             // the data at compile-time. Allowed only if no producer    
             // was specified and if recipe is not flow-dependent.    
             if (not recipe.GetTarget().GetProducer()) {
                Verbs::Create creator {&solved};
-               if (creator.RunUnary()) {
+               if (creator.Run()) {
                   output.Compose(Abandon(creator.GetOutput()));
                   return;
                }
@@ -185,7 +186,7 @@ bool ExecuteAND(
                   output.Compose(verb);
                   return Loop::Continue;
                }
-               else Logger::Error("Trying to execute a missing verb: ", verb);
+               else LglsError("Aborting execution of missing verb: ", verb);
             }
 
             // Execute the verb                                      
@@ -248,7 +249,7 @@ bool ExecuteOR(
             bool unusedSkipVerbs = false;
             if (Flow::Execute(tag.GetData(), environment, local, integrate, unusedSkipVerbs, silent)) {
                executed = true;
-               output.Compose(Tag::From(tag, Abandon(local)));
+               output.Compose(Tag::From(tag, Absorb, Abandon(local)));
             }
          },
          [&](Recipe const& recipe) {
@@ -256,14 +257,14 @@ bool ExecuteOR(
             Many local;
             if (Flow::Execute(recipe.GetDescriptor(), environment, local, integrate, skipVerbs, silent)) {
                executed = true;
-               auto solved = Recipe::From(recipe, Abandon(local));
+               auto solved = Recipe::From(recipe, Absorb, Abandon(local));
 
                // We can attempt an implicit Verbs::Create to make   
                // the data at compile-time. Allowed only if no       
                // producer was specified.                            
                if (not recipe.GetTarget().GetProducer() /*and not recipe.GetCharge().IsFlowDependent()*/) {
                   Verbs::Create creator {&solved};
-                  if (creator.RunUnary()) {
+                  if (creator.Run()) {
                      output.Compose(Abandon(creator.GetOutput()));
                      return;
                   }
@@ -322,7 +323,7 @@ bool ExecuteOR(
                   output.Compose(verb);
                   return Loop::Continue;
                }
-               else Logger::Error("Trying to execute a missing verb: ", verb);
+               else LglsError("Trying to execute a missing verb: ", verb);
             }
 
             if (not Flow::ExecuteVerb(environment, verb, silent))
@@ -482,8 +483,19 @@ bool Flow::ExecuteVerb(Many const& environment, Verb& verb, const bool silent) {
    LglsVerboseSection(Verbose, "Executing verb: ", Logger::Cyan, verb,
       " (a.k.a. ", verb.GetVerb().GetPositiveName(), ')');
 
-   // Dispatch the verb to the context, executing it.                   
-   // Any results should end up inside verb.mOutput afterwards.         
+   // If the verb was implemented for the container type itself, try    
+   // executing it there first.                                         
+   auto& abilities_lhs = MetaDataOf<decltype(verb.GetLHS())>().GetVerbs();
+   auto found_verb_lhs = abilities_lhs.find(verb.GetVerb().GetDefinition());
+   if (found_verb_lhs != abilities_lhs.end() and found_verb_lhs->second.binary) {
+      if (found_verb_lhs->second.binary(&verb.GetLHS(), verb)) {
+         LglsVerbose(Verbose, "Executed (on the entire context container): ", Logger::Green, verb,
+            " (a.k.a. ", verb.GetVerb().GetPositiveName(), ')');
+         return true;
+      }
+   }
+
+   // Execute the verb for the context's content.                       
    auto& abilities = verb.GetLHS().GetType().GetVerbs();
    auto found_verb = abilities.find(verb.GetVerb().GetDefinition());
    if (found_verb != abilities.end() and found_verb->second.binary) {
@@ -507,7 +519,7 @@ bool Flow::ExecuteVerb(Many const& environment, Verb& verb, const bool silent) {
 
    //TODO unary
 
-   LglsVerbose(Verbose, "Executed: ", Logger::Green, verb,
+   LglsVerbose(Verbose, "Executed (on context's contents): ", Logger::Green, verb,
       " (a.k.a. ", verb.GetVerb().GetPositiveName(), ')');
    return true;
 }

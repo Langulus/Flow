@@ -46,7 +46,7 @@ namespace Langulus::Flow
       bool Accepts(Many const&) const;
       bool IsSatisfied() const;
 
-      Many Link(Many const&, const MissingFuture&) const;
+      Many Link(Many const&, MissingFuture const&) const;
 
       // Needs to be implicit so that it's inherited                    
       operator Text() const;
@@ -55,7 +55,7 @@ namespace Langulus::Flow
 
    protected:
       template<class T>
-      static decltype(auto) VerboseLinking(T const&, const MissingFuture&);
+      static decltype(auto) VerboseLinking(T const&, MissingFuture const&);
    };
 
 

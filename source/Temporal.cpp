@@ -311,16 +311,21 @@ Many Temporal::Compile(Many const& scope, Real priority) {
    const auto done = scope.ForEach(
       [&](Tag const& subscope) {
          // Compile tags                                                
-         result << Tag::From(subscope, Compile(subscope.GetData(), priority));
+         result << Tag::From(subscope, Absorb,
+            Compile(subscope.GetData(), priority)
+         );
       },
       [&](Recipe const& subscope) {
          // Compile recipes                                             
-         result << Recipe::From(subscope, Compile(subscope.GetDescriptor(), priority));
+         result << Recipe::From(subscope, Absorb, 
+            Compile(subscope.GetDescriptor(), priority)
+         );
       },
       [&](Verb const& subscope) {
          // Compile verbs                                               
-         result << Verb::From(subscope, Compile(subscope.GetRHS(), subscope.GetPrecedence()))
-                                    .In(Compile(subscope.GetLHS(),   subscope.GetPrecedence()));
+         result << Verb::From(subscope, Absorb,
+            Compile(subscope.GetRHS(), subscope.GetPrecedence())
+         ).In(Compile(subscope.GetLHS(), subscope.GetPrecedence()));
       }
    );
 

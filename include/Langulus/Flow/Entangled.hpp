@@ -16,7 +16,6 @@ namespace Langulus::Flow
 {
    ///                                                                        
    ///   Entanglement definition                                              
-   ///                                                                        
    struct Entanglement {
       Entanglement* mParent = nullptr;
       bool          mDone   = false;
@@ -34,7 +33,6 @@ namespace Langulus::Flow
    /// satisfied, so that the rest are ignored regardless where they end up.  
    /// This is achieved by pushing branch contents into an Entangled element, 
    /// that has a reference to a shared Entanglement object owned by the flow 
-   ///                                                                        
    struct Entangled {
       // A reference to a shared boolean flag                           
       Ref<Entanglement> mDone;

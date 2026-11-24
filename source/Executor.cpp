@@ -482,6 +482,10 @@ bool Flow::ExecuteVerb(Many const& environment, Verb& verb, const bool silent) {
 
    LglsVerboseSection(Verbose, "Executing verb: ", Logger::Cyan, verb,
       " (a.k.a. ", verb.GetVerb().GetPositiveName(), ')');
+   LglsAssumeDev(verb.GetLHS().GetCount() == 1,
+      "At this point, verb should contain exactly one LHS item");
+   LglsAssert(not verb.GetLHS().IsDeep(),
+      "At this point, verb should contain nothing deep in LHS");
 
    // If the verb was implemented for the container type itself, try    
    // executing it there first.                                         
@@ -496,7 +500,8 @@ bool Flow::ExecuteVerb(Many const& environment, Verb& verb, const bool silent) {
    }
 
    // Execute the verb for the context's content.                       
-   auto& abilities = verb.GetLHS().GetType().GetVerbs();
+   TODO();//TODO we have to resolve the one LHS item, and search abilities in its origin after being resolved
+   auto& abilities = verb.GetLHS().GetType().GetOrigin().GetVerbs();
    auto found_verb = abilities.find(verb.GetVerb().GetDefinition());
    if (found_verb != abilities.end() and found_verb->second.binary) {
       if (not found_verb->second.binary(verb.GetLHS().GetRawVoid(), verb)) {

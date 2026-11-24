@@ -88,7 +88,7 @@ namespace Langulus::CTTI
             // No resolver is available, which means no dynamic_casts,  
             // so all types are just as they appear, and we can check   
             // all of them for abilities once.                          
-            auto& abilities = lhs.GetType().GetVerbs();
+            auto& abilities = lhs.GetType().GetOrigin().GetVerbs();
             auto found_dispatcher = abilities.find(MetaVerbOf<Verbs::Do>().GetDefinition());
             if (found_dispatcher != abilities.end() and found_dispatcher->second.binary) {
                // Custom reflected dispatcher is available.             
@@ -101,7 +101,7 @@ namespace Langulus::CTTI
                auto dispatch = Verbs::Do::Like(verb);
                size_t successCount = 0;
                for (auto handle : lhs) {
-                  if (found_dispatcher->second.binary(handle.GetRaw(), reinterpret_cast<Verb&>(dispatch))) {
+                  if (found_dispatcher->second.binary(handle.GetDense().data, reinterpret_cast<Verb&>(dispatch))) {
                      output.Compose(Move(dispatch.GetOutput()));
                      ++successCount;
                      dispatch.Clear();
@@ -132,13 +132,13 @@ namespace Langulus::CTTI
             const auto flow = verb.GetRHS();
             size_t successCount = 0;
             for (auto handle : lhs) {
-               Many resolved {Absorb, handle.GetResolved()};
-               auto& abilities = resolved.GetType().GetVerbs();
+               auto resolved = handle.GetResolved();
+               auto& abilities = resolved.type.GetVerbs();
                auto found_dispatcher = abilities.find(MetaVerbOf<Verbs::Do>().GetDefinition());
                if (found_dispatcher != abilities.end() and found_dispatcher->second.binary) {
                   // Custom reflected dispatcher is available           
                   auto dispatch = Verbs::Do::Like(verb);
-                  if (found_dispatcher->second.binary(resolved.GetRaw(), reinterpret_cast<Verb&>(dispatch))) {
+                  if (found_dispatcher->second.binary(resolved.data, reinterpret_cast<Verb&>(dispatch))) {
                      output.Compose(Move(dispatch.GetOutput()));
                      ++successCount;
                   }
@@ -147,7 +147,7 @@ namespace Langulus::CTTI
                   // No dispatcher for that particular resolved element 
                   //TODO magic bools here. maybe carry state with verbs and use it as arguments here?
                   bool unusedSkipVerbs = false;
-                  if (Flow::Execute(flow, resolved, output, false, unusedSkipVerbs, false))
+                  if (Flow::Execute(flow, Many {Absorb, resolved}, output, false, unusedSkipVerbs, false))
                      ++successCount;
                }
             }

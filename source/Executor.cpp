@@ -500,11 +500,11 @@ bool Flow::ExecuteVerb(Many const& environment, Verb& verb, const bool silent) {
    }
 
    // Execute the verb for the context's content.                       
-   TODO();//TODO we have to resolve the one LHS item, and search abilities in its origin after being resolved
-   auto& abilities = verb.GetLHS().GetType().GetOrigin().GetVerbs();
+   const auto LHST = verb.GetLHS().GetType().GetOrigin();
+   auto& abilities = LHST.GetVerbs();
    auto found_verb = abilities.find(verb.GetVerb().GetDefinition());
    if (found_verb != abilities.end() and found_verb->second.binary) {
-      if (not found_verb->second.binary(verb.GetLHS().GetRawVoid(), verb)) {
+      if (not found_verb->second.binary(verb.GetLHS().GetDense().data, verb)) {
          if (not silent) {
             Logger::Error("Error executing verb: ", verb, 
                " (a.k.a. ", verb.GetVerb().GetPositiveName(), ')');
@@ -516,7 +516,7 @@ bool Flow::ExecuteVerb(Many const& environment, Verb& verb, const bool silent) {
       if (not silent) {
          Logger::Error("No ability to ", Logger::PushYellow, 
             verb.GetVerb().GetPositiveName(), Logger::Pop,
-            " found for ", Logger::PushYellow, verb.GetLHS().GetType()
+            " found for ", Logger::PushYellow, LHST
          );
       }
       return false;

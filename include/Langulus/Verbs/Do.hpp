@@ -197,6 +197,9 @@ namespace Langulus::Annies
    ///      link missing symbols.                                             
    template<class V>
    bool TVerb<V>::Run() {
+      if (IsDone()) 
+         return true;
+         
       if (not mContext) {
          if (this->IsEmpty())
             return false;  // Nothing and nowhere to execute            

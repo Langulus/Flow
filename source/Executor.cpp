@@ -106,7 +106,7 @@ bool ExecuteAND(
                   LglsError("Recipe AND failure: ", flow);
             }
 
-            auto solved = Recipe::From(recipe, Absorb, Abandon(local));
+            /*auto solved = Recipe::From(recipe, Absorb, Abandon(local));
 
             // We can attempt an implicit Verbs::Create to make         
             // the data at compile-time. Allowed only if no producer    
@@ -117,10 +117,14 @@ bool ExecuteAND(
                   output.Compose(Abandon(creator.GetOutput()));
                   return;
                }
-            }
+            }*/ //TODO hmm, good question? i think this shouldn't be 
+                //TODO attempted automatically, instead required only when
+                //TODO calling create explicitly - then the Create is propagated to all
+                //TODO inner recipes
             
             // Otherwise just propagate                                 
-            output.Compose(Abandon(solved));
+            //output.Compose(Abandon(solved));
+            output.Compose(Recipe::From(recipe, Absorb, Abandon(local)));
          },
          [&](Neat const& neat) {
             (void)neat;
@@ -456,6 +460,9 @@ bool Flow::IntegrateVerb(Many const& environment, Verb& verb, const bool silent)
 ///      executing at compile-time, for example                               
 ///   @return true of no errors occured                                       
 bool Flow::ExecuteVerb(Many const& environment, Verb& verb, const bool silent) {
+   LglsAssumeDev(not verb.IsDone(),
+      "Shouldn't be called for verbs that are satisfied");
+      
    // Integration (and execution of subverbs if any).                   
    // Source and argument will be executed locally if scripts, and      
    // substituted with their results in the verb.                       

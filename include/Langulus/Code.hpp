@@ -6,7 +6,7 @@
 /// SPDX-License-Identifier: GPL-3.0-or-later                                 
 ///                                                                           
 #pragma once
-#include <Langulus/SerializeText.hpp>
+#include <Langulus/Text.hpp>
 #include <Langulus/Rate.hpp>
 #include <Langulus/Many.hpp>
 #include <Langulus/TVerb.hpp>

@@ -446,7 +446,12 @@ bool Flow::IntegrateVerb(Many const& environment, Verb& verb, const bool silent)
       return false;
    }
 
-   verb.SetArgument(Abandon(localArgument)).In(Abandon(localSource));
+   verb.SetArgument(Abandon(localArgument));
+   // LOCAL (not upstream): the previous context may be type-constrained, and
+   // In() assigns over it, which asserts when the integrated source has a
+   // different type. The integrated source replaces the context entirely.
+   verb.GetLHS().Reset();
+   verb.In(Abandon(localSource));
    return true;
 }
 
@@ -459,6 +464,106 @@ bool Flow::IntegrateVerb(Many const& environment, Verb& verb, const bool silent)
 ///   @param silent whether or not to silence logging, in case we're          
 ///      executing at compile-time, for example                               
 ///   @return true of no errors occured                                       
+/// LOCAL (not upstream): RTTI::Block::GetResolved asks the *sparse* type for
+/// its resolver, but the resolver is only reflected on the dense type, so
+/// abstract pointers (e.g. Module*) never resolve. Resolve on the dense type.
+static RTTI::Block ResolveDense(RTTI::Block block) {
+   auto dense = block.GetDense();
+   const auto resolver = dense.type.GetResolver();
+   return resolver ? resolver(dense.data) : dense;
+}
+
+/// LOCAL (not upstream): body of ExecuteVerb for a context with exactly one
+/// flat element. Split out so that DispatchVerb can reuse it per element.
+static bool ExecuteVerbFlat(Verb& verb, const bool silent) {
+   LglsVerboseSection(Verbose, "Executing verb: ", Logger::Cyan, verb,
+      " (a.k.a. ", verb.GetVerb().GetPositiveName(), ')');
+   LglsAssumeDev(verb.GetLHS().GetCount() == 1,
+      "At this point, verb should contain exactly one LHS item");
+   LglsAssert(not verb.GetLHS().IsDeep(),
+      "At this point, verb should contain nothing deep in LHS");
+
+   // If the verb was implemented for the container type itself, try    
+   // executing it there first.                                         
+   auto& abilities_lhs = MetaDataOf<decltype(verb.GetLHS())>().GetVerbs();
+   auto found_verb_lhs = abilities_lhs.find(verb.GetVerb().GetDefinition());
+   if (found_verb_lhs != abilities_lhs.end() and found_verb_lhs->second.binary) {
+      if (found_verb_lhs->second.binary(&verb.GetLHS(), verb)) {
+         LglsVerbose(Verbose, "Executed (on the entire context container): ", Logger::Green, verb,
+            " (a.k.a. ", verb.GetVerb().GetPositiveName(), ')');
+         return true;
+      }
+   }
+
+   // Execute the verb for the context's content.                       
+   // LOCAL (not upstream): resolve abstract pointers (e.g. Module*) to the
+   // concrete type, otherwise abilities are searched on the abstract base.
+   const auto resolvedLHS = ResolveDense(verb.GetLHS().GetResolved());
+   const auto LHST = resolvedLHS.type.GetOrigin();
+   auto& abilities = LHST.GetVerbs();
+   auto found_verb = abilities.find(verb.GetVerb().GetDefinition());
+   if (found_verb != abilities.end() and found_verb->second.binary) {
+      if (not found_verb->second.binary(resolvedLHS.data, verb)) {
+         if (not silent) {
+            Logger::Error("Error executing verb: ", verb, 
+               " (a.k.a. ", verb.GetVerb().GetPositiveName(), ')');
+         }
+         return false;
+      }
+   }
+   else {
+      if (not silent) {
+         Logger::Error("No ability to ", Logger::PushYellow, 
+            verb.GetVerb().GetPositiveName(), Logger::Pop,
+            " found for ", Logger::PushYellow, LHST
+         );
+      }
+      return false;
+   }
+
+   //TODO unary
+
+   LglsVerbose(Verbose, "Executed (on context's contents): ", Logger::Green, verb,
+      " (a.k.a. ", verb.GetVerb().GetPositiveName(), ')');
+   return true;
+}
+
+/// LOCAL (not upstream): wip asserts in ExecuteVerb when the integrated context
+/// is not a single flat element (e.g. an OR list of producer modules), and the
+/// per-element fallback in the Many dispatcher is never reached. Dispatch the
+/// verb over the elements here: OR stops at the first success, AND needs all.
+static bool DispatchVerb(Many const& context, Verb& verb, const bool silent) {
+   const bool isOr = context.IsOr();
+   size_t total = 0, succeeded = 0;
+   if (context.IsDeep()) {
+      context.ForEach([&](Many const& sub) {
+         ++total;
+         if (DispatchVerb(sub, verb, silent)) {
+            ++succeeded;
+            if (isOr)
+               return Loop::Break;
+         }
+         return Loop::Continue;
+      });
+   }
+   else for (auto handle : context) {
+      ++total;
+      auto local = Verb::Like(verb);
+      local.GetLHS().Reset();
+      // Refer (not Absorb): the context is const and keeps its references;
+      // absorbing would drop one reference per dispatch when the temporary
+      // dies, until the producer's allocation reads as disused.
+      local.In(Many {Refer(handle)});
+      if (ExecuteVerbFlat(local, silent)) {
+         verb << Abandon(local.GetOutput());
+         ++succeeded;
+         if (isOr)
+            break;
+      }
+   }
+   return isOr ? succeeded > 0 : (total > 0 and succeeded == total);
+}
+
 bool Flow::ExecuteVerb(Many const& environment, Verb& verb, const bool silent) {
    LglsAssumeDev(not verb.IsDone(),
       "Shouldn't be called for verbs that are satisfied");
@@ -487,51 +592,14 @@ bool Flow::ExecuteVerb(Many const& environment, Verb& verb, const bool silent) {
       return true;
    }
 
-   LglsVerboseSection(Verbose, "Executing verb: ", Logger::Cyan, verb,
-      " (a.k.a. ", verb.GetVerb().GetPositiveName(), ')');
-   LglsAssumeDev(verb.GetLHS().GetCount() == 1,
-      "At this point, verb should contain exactly one LHS item");
-   LglsAssert(not verb.GetLHS().IsDeep(),
-      "At this point, verb should contain nothing deep in LHS");
-
-   // If the verb was implemented for the container type itself, try    
-   // executing it there first.                                         
-   auto& abilities_lhs = MetaDataOf<decltype(verb.GetLHS())>().GetVerbs();
-   auto found_verb_lhs = abilities_lhs.find(verb.GetVerb().GetDefinition());
-   if (found_verb_lhs != abilities_lhs.end() and found_verb_lhs->second.binary) {
-      if (found_verb_lhs->second.binary(&verb.GetLHS(), verb)) {
-         LglsVerbose(Verbose, "Executed (on the entire context container): ", Logger::Green, verb,
-            " (a.k.a. ", verb.GetVerb().GetPositiveName(), ')');
-         return true;
-      }
-   }
-
-   // Execute the verb for the context's content.                       
-   const auto LHST = verb.GetLHS().GetType().GetOrigin();
-   auto& abilities = LHST.GetVerbs();
-   auto found_verb = abilities.find(verb.GetVerb().GetDefinition());
-   if (found_verb != abilities.end() and found_verb->second.binary) {
-      if (not found_verb->second.binary(verb.GetLHS().GetDense().data, verb)) {
-         if (not silent) {
-            Logger::Error("Error executing verb: ", verb, 
-               " (a.k.a. ", verb.GetVerb().GetPositiveName(), ')');
-         }
+   // LOCAL (not upstream): dispatch over non-flat contexts
+   if (verb.GetLHS().GetCount() != 1 or verb.GetLHS().IsDeep()) {
+      const Many context = verb.GetLHS();
+      if (not DispatchVerb(context, verb, silent))
          return false;
-      }
+      verb.Done();
+      return true;
    }
-   else {
-      if (not silent) {
-         Logger::Error("No ability to ", Logger::PushYellow, 
-            verb.GetVerb().GetPositiveName(), Logger::Pop,
-            " found for ", Logger::PushYellow, LHST
-         );
-      }
-      return false;
-   }
+   return ExecuteVerbFlat(verb, silent);
 
-   //TODO unary
-
-   LglsVerbose(Verbose, "Executed (on context's contents): ", Logger::Green, verb,
-      " (a.k.a. ", verb.GetVerb().GetPositiveName(), ')');
-   return true;
 }

@@ -119,7 +119,10 @@ namespace Langulus::CTTI
             for (auto handle : lhs) {
                //TODO magic bools here. maybe carry state with verbs and use it as arguments here?
                bool unusedSkipVerbs = false;
-               if (Flow::Execute(flow, Many {Absorb, handle}, output, false, unusedSkipVerbs, false))
+               // LOCAL (not upstream): Refer, not Absorb - lhs is const and keeps
+               // its references; absorbing drops one per element when the
+               // temporary dies ("Resurrecting a disused allocation").
+               if (Flow::Execute(flow, Many {Refer(handle)}, output, false, unusedSkipVerbs, false))
                   ++successCount;
             }
             return successCount > 0;

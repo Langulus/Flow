@@ -1120,9 +1120,11 @@ size_t OperatorParser::ParseKeyword(
       content << Text {Clone(keyword)};
    }
 
+   // LOCAL (not upstream): a single Many argument is an "ambiguous        
+   // construction" for Recipe - absorb the content explicitly             
    if (op == Serial::Operator::SelectIdea) {
       // Implicitly create/select an idea from a Thing inside context   
-      auto verb = Verbs::Select(Recipe::Of("Idea", Abandon(content)))
+      auto verb = Verbs::Select(Recipe::Of("Idea", Langulus::Absorb, Abandon(content)))
                             .In(Many::Past("Thing"));
 
       // Check if there's a scope after an idea - it can be used to     
@@ -1142,7 +1144,7 @@ size_t OperatorParser::ParseKeyword(
    }
    else if (op == Serial::Operator::SelectThing) {
       // Implicitly select an object by name from Thing in the context  
-      lhs.Compose(Verbs::Select{Recipe::Of("Thing", Abandon(content))}
+      lhs.Compose(Verbs::Select{Recipe::Of("Thing", Langulus::Absorb, Abandon(content))}
                             .In(Many::Past("Thing")));
    }
    else LglsFlowError("Not a supported keyword operator: ", GetOperatorToken(op));

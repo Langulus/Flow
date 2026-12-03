@@ -1180,7 +1180,9 @@ size_t OperatorParser::ParseReflected(
    op.In(Move(lhs));
    op.SetArgument(Abandon(parsed_arguments));
 
-   if (optimize and not op.GetCharge().IsFlowDependent()) {
+   if (optimize and not op.GetCharge().IsFlowDependent()
+   and not op.GetLHS().IsMissing()
+   and not op.GetRHS().IsMissing()) {
       //TODO sparse contexts/arguments should be considered impure and therefore flow-dependent
       // Try executing operator at compile-time                         
       LglsVerboseFlowScoped("Attempting compile-time execution of {", op,

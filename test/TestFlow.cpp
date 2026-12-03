@@ -15,6 +15,14 @@
 #include <Langulus/Verbs/Conjunct.hpp>
 #include <Langulus/Verbs/Interpret.hpp>
 
+TEST_CASE("Parsing verbs with missing operands") {
+   CHECK("? conjunct 1"_code.Parse() == Many {Verbs::Conjunct {1_real}.In(Many::Past())});
+   CHECK("?? conjunct 1"_code.Parse() == Many {Verbs::Conjunct {1_real}.In(Many::Future())});
+   CHECK("1 conjunct ?"_code.Parse() == Many {Verbs::Conjunct {}.SetArgument(Many::Past()).In(1_real)});
+   CHECK("1 conjunct ??"_code.Parse() == Many {Verbs::Conjunct {}.SetArgument(Many::Future()).In(1_real)});
+   CHECK("? conjunct ??"_code.Parse() == Many {Verbs::Conjunct {}.SetArgument(Many::Future()).In(Many::Past())});
+   CHECK("1 conjunct 2"_code.Parse() == Many {1_real, 2_real});
+}
 
 SCENARIO("Parsing scripts with corner cases") {
    static MemoryState memoryState;

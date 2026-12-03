@@ -790,8 +790,8 @@ size_t OperatorParser::Parse(
          progress += word.size();
          LglsVerboseFlowScoped("Parsing reflected verb: `", word, "` (a.k.a. ", found, ")");
          auto operation = Verb::From(found);
-         if (CompareOperators(word, found.GetNegativeName())
-         or  CompareOperators(word, found.GetNegativeOperator()))
+         if ((CompareOperators(word, found.GetNegativeName()) and not CompareOperators(word, found.GetPositiveName()))
+         or  (CompareOperators(word, found.GetNegativeOperator()) and not CompareOperators(word, found.GetPositiveOperator())))
             operation.SetMass(-1);
 
          const Code relevant = input.RightOf(progress);
@@ -1144,8 +1144,9 @@ size_t OperatorParser::ParseKeyword(
    }
    else if (op == Serial::Operator::SelectThing) {
       // Implicitly select an object by name from Thing in the context  
-      lhs.Compose(Verbs::Select{Recipe::Of("Thing", Langulus::Absorb, Abandon(content))}
-                            .In(Many::Past("Thing")));
+      // The ambient Thing is supplied by the executor. A typed past placeholder
+      // instead requires a separate temporal producer, even in an immediate query.
+      lhs.Compose(Verbs::Select{Recipe::Of("Thing", Langulus::Absorb, Abandon(content))});
    }
    else LglsFlowError("Not a supported keyword operator: ", GetOperatorToken(op));
 

@@ -165,23 +165,30 @@ void MissingPast::FillPast(Many const& content) {
       content.ForEach([&](const Redundant& redundant) {
          FillPast(redundant.mContent);
       });
+      return;
    }
 
    //                                                                   
    // If reached, we're pushing flat data                               
    // A handy lambda to commit any changes to the current mContent      
    const auto commit = [&](Many const& a) {
-      if (a.IsSparse())
-         mContent <<= a;               // Avoid duplications if sparse  
-      else
-         mContent << a;
+      mContent.Compose(a);
    };
 
    if (mFilter) {
       // Filters are available, interpret source as requested           
-      Verbs::Interpret interpret {mFilter};
+      for (const auto& type : mFilter) {
+         if (content.CastsTo(type)) {
+            commit(content);
+            return;
+         }
+      }
+      if (content.Is<Verb>())
+         return;  // A prior instruction is not an environment value.
+      Verbs::Interpret interpret {Absorb, mFilter};
+      interpret.DisablePast();
       auto& output = interpret.GetOutput();
-      if (Verbs::Do(interpret).In(content).Run() and output) {
+      if (interpret.In(content).Run() and output) {
          VERBOSE_MISSING_POINT(Logger::Green, 
             "Satisfying filter by interpreting ", content, " as ", output);
          commit(output);
@@ -193,7 +200,7 @@ void MissingPast::FillPast(Many const& content) {
             throw Exception("Unsatisfied filter");
       }
    }
-   //else commit(content);
+   else commit(content);
 }
 
 /// Insert data into a future point. Any missing past points inside 'content' 
@@ -300,7 +307,7 @@ void MissingFuture::FillFuture(Many const& content, Temporal& flow) {
 
    if (mFilter) {
       // Filters are available, interpret contents as requested         
-      Verbs::Interpret interpreter {mFilter};
+      Verbs::Interpret interpreter {Absorb, mFilter};
       auto& output = interpreter.GetOutput();
       if (interpreter.In(linked).Run() and output) {
          VERBOSE_MISSING_POINT(Logger::Green, 
@@ -349,32 +356,25 @@ void MissingFuture::Commit(Many const& linked, Temporal& flow) {
          const auto rate = v.GetRate();
          TMany<Verb> local = v;
 
-         if (time) {
-            // Verb is timed, forward it to the time stack              
-            local[0].SetTime(0);
-            auto found = flow.mTimeStack.Find(time);
-            if (not found)
-               found = flow.mTimeStack.Merge(time, &flow);
+         const auto commitAt = [&](auto& stack, Real key) {
+            auto found = stack.Find(key);
+            if (not found) {
+               Ref<Temporal> child;
+               child.New(&flow);
+               found = stack.Merge(key, *child);
+            }
 
             LglsAssumeDev(found->mFuture, "Invalid future");
             found->mFuture->Commit(local, **found);
 
-            //found.GetVal().LinkRelative(local, v, entanglement);
+         };
+         if (time) {
+            local[0].SetTime(0);
+            commitAt(flow.mTimeStack, time);
          }
          else if (rate) {
-            // Verb is rated, forward it to the frequency stack         
             local[0].SetRate(0);
-            auto found = flow.mFrequencyStack.Find(rate);
-            if (not found)
-               found = flow.mFrequencyStack.Merge(rate, &flow);
-
-            LglsAssumeDev(found->mFuture, "Invalid future");
-            found->mFuture->Commit(local, **found);
-
-            /*LANGULUS_ASSERT(
-               found.GetVal().PushFutures(local, *found.GetVal().mFuture, entanglement),
-               Flow, "Couldn't push to future"
-            );*/
+            commitAt(flow.mFrequencyStack, rate);
          }
          else mContent << local;
       });

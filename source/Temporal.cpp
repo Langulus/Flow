@@ -8,6 +8,8 @@
 #include <Langulus/Temporal.hpp>
 #include <Langulus/Neat.hpp>
 #include <Langulus/Verbs/Do.hpp>
+#include <algorithm>
+#include <vector>
 
 #include <Langulus/Annies/Functional/Assign.hpp>
 #include <Langulus/Annies/Functional/Deepen.hpp>
@@ -52,6 +54,10 @@ void Temporal::Reset() {
 
    // Reset the execution state of all verbs in the priority stack      
    ResetInner(mPriorityStack);
+   for (auto point : mTimeStack)
+      point.GetVal()->Reset();
+   for (auto period : mFrequencyStack)
+      period.GetVal()->Reset();
 
    // Reset all entanglements                                           
    for (auto b : mEntanglements)
@@ -62,10 +68,12 @@ void Temporal::Reset() {
 ///   @param scope scope to reset                                             
 void Temporal::ResetInner(Many& scope) {
    // Do the same to all nested deep containers, including Neats        
-   scope.ForEachDeep([&](Many& m) {
-      if (not m.IsSparse())
-         ResetInner(m);
-   });
+   if (!scope || scope.IsSparse())
+      return;
+   if (scope.IsDeep()) {
+      scope.ForEach([this](Many& nested) { ResetInner(nested); });
+      return;
+   }
 
    // Nest in non-deep elements, if such are available                  
    scope.ForEach(
@@ -81,10 +89,8 @@ void Temporal::ResetInner(Many& scope) {
          verb.Clear();  // This is why we are here for, the rest is     
                         // just nesting                                 
       },
-      [&](Missing& missing) {
-         if (not missing.mContent.IsSparse())
-            ResetInner(missing.mContent);
-      },
+      [&](MissingFuture& missing) { ResetInner(missing.mContent); },
+      [&](MissingPast& missing) { ResetInner(missing.mContent); },
       [&](Entangled& entangled) {
          if (not entangled.mTrueContent.IsSparse())
             ResetInner(entangled.mTrueContent);
@@ -142,7 +148,8 @@ bool Temporal::Update(Time dt, Many& sideffects) {
       // We're at the beginning of time - execute the priority stack    
       Many unusedContext;
       bool unusedSkip = false;
-      Flow::Execute(mPriorityStack, unusedContext, sideffects, false, unusedSkip);
+      if (!Flow::Execute(mPriorityStack, unusedContext, sideffects, false, unusedSkip))
+         return false;
    }
 
    // Avoid updating anything else, if no time had passed               
@@ -162,7 +169,8 @@ bool Temporal::Update(Time dt, Many& sideffects) {
       while (ticks >= frequency) {
          // Time to execute the periodic flow                           
          innerFlow->Reset();
-         innerFlow->Update({}, sideffects);
+         if (!innerFlow->Update({}, sideffects))
+            return false;
          ticks -= frequency;
       }
 
@@ -171,18 +179,19 @@ bool Temporal::Update(Time dt, Many& sideffects) {
    }
 
    // Execute flows that occur after a given point in time              
-   const auto ticks = GetUptime().Seconds() / mTimePeriod.Seconds();
+   const auto uptime = GetUptime();
+   std::vector<std::pair<Real, Temporal*>> active;
    for (auto pair : mTimeStack) {
-      const auto timepoint = pair.GetKey();
-      if (timepoint > ticks) {
-         // The time stack is sorted, so no point in continuing         
-         break;
-      }
-
-      // Always update all time points before the tick count            
-      // They might have periodic flows inside                          
-      auto* innerFlow = pair.GetVal();
-      innerFlow->Update(dt, sideffects);
+      if (mTimePeriod * pair.GetKey() <= uptime)
+         active.emplace_back(pair.GetKey(), pair.GetVal());
+   }
+   // Map iteration visits hash buckets. A single tick may cross several
+   // deadlines, and their verbs must execute in timeline order.
+   std::ranges::sort(active, {}, &decltype(active)::value_type::first);
+   for (auto [at, child] : active) {
+      const auto elapsed = uptime - mTimePeriod * at;
+      if (!child->Update(elapsed < dt ? elapsed : dt, sideffects))
+         return false;
    }
 
    return true;

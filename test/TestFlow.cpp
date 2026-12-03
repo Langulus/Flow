@@ -8,6 +8,7 @@
 #include "Common.hpp"
 #include <Langulus/Testing/Dumping.hpp>
 #include <Langulus/Temporal.hpp>
+#include <Langulus/Verbs/Do.hpp>
 #include <Langulus/Verbs/Associate.hpp>
 #include <Langulus/Verbs/Create.hpp>
 #include <Langulus/Verbs/Select.hpp>
@@ -22,6 +23,34 @@ TEST_CASE("Parsing verbs with missing operands") {
    CHECK("1 conjunct ??"_code.Parse() == Many {Verbs::Conjunct {}.SetArgument(Many::Future()).In(1_real)});
    CHECK("? conjunct ??"_code.Parse() == Many {Verbs::Conjunct {}.SetArgument(Many::Future()).In(Many::Past())});
    CHECK("1 conjunct 2"_code.Parse() == Many {1_real, 2_real});
+}
+
+TEST_CASE("Conjunction appends once to an ordered list") {
+   const auto folded = "1, 2, 3"_code.Parse();
+   REQUIRE(folded == Many {1_real, 2_real, 3_real});
+   Verbs::Conjunct append {3_real};
+   REQUIRE(append.In(Many {1_real, 2_real}).Run());
+   REQUIRE(append.GetOutput() == folded);
+}
+
+TEST_CASE("Timed verbs execute in deadline order and can be replayed") {
+   Temporal flow;
+   for (Real time : {2_real, 1_real}) {
+      Verbs::Conjunct key {10_real * time + 1_real};
+      key.SetTime(time).In(10_real * time);
+      flow.Push(key);
+   }
+   for (int pass = 0; pass < 2; ++pass) {
+      if (pass) flow.Reset();
+      Many result;
+      REQUIRE(flow.Update(500ms, result));
+      REQUIRE(result.IsEmpty());
+      REQUIRE(flow.Update(2s, result));
+      REQUIRE(result == Many {10_real, 11_real, 20_real, 21_real});
+      result.Reset();
+      REQUIRE(flow.Update(100ms, result));
+      REQUIRE(result.IsEmpty());
+   }
 }
 
 SCENARIO("Parsing scripts with corner cases") {

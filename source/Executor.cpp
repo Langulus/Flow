@@ -63,19 +63,20 @@ bool ExecuteAND(
       });
    }
    else {
-      executed = flow.ForEach(
-         [&](const Flow::Missing& missing) {
-            // Nest if missing points                                   
-            Many local;
-            if (not Flow::Execute(missing.mContent, environment, local, integrate, skipVerbs, silent)) {
-               if (silent)
-                  throw Exception("Missing point failure");
-               else
-                  LglsError("Missing point failure: ", flow);
-            }
+      const auto executeMissing = [&](Flow::Missing const& missing) {
+         Many local;
+         if (not Flow::Execute(missing.mContent, environment, local, integrate, skipVerbs, silent)) {
+            if (silent)
+               throw Exception("Missing point failure");
+            else
+               LglsError("Missing point failure: ", flow);
+         }
 
-            output.Compose(Abandon(local));
-         },
+         output.Compose(Abandon(local));
+      };
+      executed = flow.ForEach(
+         [&](Flow::MissingPast const& missing) { executeMissing(missing); },
+         [&](Flow::MissingFuture const& missing) { executeMissing(missing); },
          [&](Tag const& tag) {
             // Nest if tags, but retain each tag                    
             if (tag.IsMissing()) {
@@ -177,8 +178,8 @@ bool ExecuteAND(
                return Loop::Break;
 
             if (constVerb.IsDone()) {
-               // Verb has already been executed                     
-               // Don't do anything                                  
+               if (integrate)
+                  output.Compose(constVerb.GetOutput());
                return Loop::Continue;
             }
 
@@ -203,7 +204,9 @@ bool ExecuteAND(
 
             // Make sure the original verb has been marked done, so  
             // that it isn't executed every time.                    
-            const_cast<Verb&>(constVerb).Done();
+            auto& original = const_cast<Verb&>(constVerb);
+            original.SetOutput(verb.GetOutput());
+            original.Done();
             output.Compose(Abandon(verb.GetOutput()));
             return Loop::Continue;
          }
@@ -483,18 +486,6 @@ static bool ExecuteVerbFlat(Verb& verb, const bool silent) {
    LglsAssert(not verb.GetLHS().IsDeep(),
       "At this point, verb should contain nothing deep in LHS");
 
-   // If the verb was implemented for the container type itself, try    
-   // executing it there first.                                         
-   auto& abilities_lhs = MetaDataOf<decltype(verb.GetLHS())>().GetVerbs();
-   auto found_verb_lhs = abilities_lhs.find(verb.GetVerb().GetDefinition());
-   if (found_verb_lhs != abilities_lhs.end() and found_verb_lhs->second.binary) {
-      if (found_verb_lhs->second.binary(&verb.GetLHS(), verb)) {
-         LglsVerbose(Verbose, "Executed (on the entire context container): ", Logger::Green, verb,
-            " (a.k.a. ", verb.GetVerb().GetPositiveName(), ')');
-         return true;
-      }
-   }
-
    // Execute the verb for the context's content.                       
    // LOCAL (not upstream): resolve abstract pointers (e.g. Module*) to the
    // concrete type, otherwise abilities are searched on the abstract base.
@@ -591,6 +582,14 @@ bool Flow::ExecuteVerb(Many const& environment, Verb& verb, const bool silent) {
 
       return true;
    }
+
+   // Container abilities such as conjunction operate on the whole sequence,
+   // not on each element followed by a separate copy of the right operand.
+   const auto& abilities = MetaDataOf<Many>().GetVerbs();
+   auto ability = abilities.find(verb.GetVerb().GetDefinition());
+   if (ability != abilities.end() and ability->second.binary
+   and ability->second.binary(&verb.GetLHS(), verb))
+      return true;
 
    // LOCAL (not upstream): dispatch over non-flat contexts
    if (verb.GetLHS().GetCount() != 1 or verb.GetLHS().IsDeep()) {

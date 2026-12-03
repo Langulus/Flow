@@ -1152,6 +1152,26 @@ size_t OperatorParser::ParseKeyword(
    return progress;
 }
 
+// Tags and recipes may wrap executable or missing operands of their own.
+static bool IsLiteralOperand(Many const& operand) {
+   if (!operand || operand.IsMissing() || operand.IsSparse() || operand.IsExecutable(0))
+      return false;
+   bool literal = true;
+   const auto check = [&](Many const& child) {
+      return literal = IsLiteralOperand(child);
+   };
+   if (operand.IsDeep())
+      operand.ForEach([&](Many const& child) { return check(child); });
+   else operand.ForEach(
+      [&](Tag const& tag) { return !tag.GetData().IsValid() || check(tag.GetData()); },
+      [&](Recipe const& recipe) {
+         const auto data = recipe.GetDescriptor();
+         return !data.IsValid() || check(data);
+      }
+   );
+   return literal;
+}
+
 /// Execute a reflected verb operator                                         
 ///   @param op the operator to execute                                       
 ///   @param input the code to parse                                          
@@ -1175,6 +1195,14 @@ size_t OperatorParser::ParseReflected(
    progress += UnknownParser::Parse(
       relevant, parsed_arguments, op.GetVerb().GetPrecedence(), optimize
    );
+
+   // A conjunction of literals constructs a list. Append to the parser's
+   // owned left operand instead of dispatching a copy of the growing tree.
+   if (optimize and op.IsVerb<Verbs::Conjunct>() and !op.GetCharge().IsCharged()
+   and !lhs.IsOr() and IsLiteralOperand(lhs) and IsLiteralOperand(parsed_arguments)) {
+      lhs.Compose(Move(parsed_arguments));
+      return progress;
+   }
 
    // Populate the verb with the collected context & arguments          
    op.In(Move(lhs));

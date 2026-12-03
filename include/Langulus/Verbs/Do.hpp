@@ -83,7 +83,7 @@ namespace Langulus::CTTI
          // This is where deep containers get nested before executing   
          // any verbs. The verb's argument will get eventually run in   
          // a context that cares about it.                              
-         auto resolver = lhs.GetType().GetResolver();
+         auto resolver = lhs.GetType().GetOrigin().GetResolver();
          if (not resolver) {
             // No resolver is available, which means no dynamic_casts,  
             // so all types are just as they appear, and we can check   
@@ -135,7 +135,7 @@ namespace Langulus::CTTI
             const auto flow = verb.GetRHS();
             size_t successCount = 0;
             for (auto handle : lhs) {
-               auto resolved = handle.GetResolved();
+               auto resolved = resolver(handle.GetDense().data);
                auto& abilities = resolved.type.GetVerbs();
                auto found_dispatcher = abilities.find(MetaVerbOf<Verbs::Do>().GetDefinition());
                if (found_dispatcher != abilities.end() and found_dispatcher->second.binary) {
@@ -218,24 +218,26 @@ namespace Langulus::Annies
          unary.mContext = GetRHS();
          if (unary.Run()) {
             mOutput = Abandon(unary.mOutput);
+            Done(unary.GetSuccesses());
             return true;
          }
          return false;
       }
 
       // Dispatcher for Many should always exist                        
-      if constexpr (::std::is_same_v<V, Verbs::Do>)
-         return Langulus::InvokeAbility(mContext, reinterpret_cast<Verbs::Do&>(*this));
+      bool succeeded;
+      if (this->template IsVerb<Verbs::Do>())
+         succeeded = Langulus::InvokeAbility(mContext, reinterpret_cast<Verbs::Do&>(*this));
       else {
-         if (this->template IsVerb<Verbs::Do>())
-            return Langulus::InvokeAbility(mContext, reinterpret_cast<Verbs::Do&>(*this));
-         else {
-            Verbs::Do temporary(Piecewise, *this);
-            bool result = Langulus::InvokeAbility(mContext, temporary);
-            mOutput = Abandon(temporary.GetOutput());
-            return result;
-         }
+         // The dispatcher supplies the context, including when it delegates
+         // to a part. An explicit LHS here would override that context.
+         Verbs::Do temporary(Piecewise, Verb::Like(*this));
+         succeeded = Langulus::InvokeAbility(mContext, temporary);
+         mOutput = Abandon(temporary.GetOutput());
       }
+      if (succeeded and not IsDone())
+         Done();
+      return succeeded;
    }
 
    /// Execute the verb in unary mode (ignores context).                      

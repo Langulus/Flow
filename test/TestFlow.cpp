@@ -15,6 +15,47 @@
 #include <Langulus/Verbs/Catenate.hpp>
 #include <Langulus/Verbs/Conjunct.hpp>
 #include <Langulus/Verbs/Interpret.hpp>
+#include <Langulus/Verbs/Multiply.hpp>
+#include <limits>
+
+TEST_CASE("Built-in numbers support multiplication and division") {
+   REQUIRE("2 * 3"_code.Parse() == Many {6_real});
+   REQUIRE("6 / 2"_code.Parse() == Many {3_real});
+
+   const auto check = []<class T, class U>(T lhs, U rhs, T expected, bool divide = false) {
+      Verbs::Multiply verb {rhs};
+      verb.In(lhs);
+      if (divide)
+         verb.SetMass(-1);
+      REQUIRE(Flow::ExecuteVerb({}, verb, true));
+      REQUIRE(verb.GetOutput() == Many {expected});
+      REQUIRE(verb.GetLHS() == Many {lhs});
+   };
+   check(::std::int8_t {6}, ::std::int16_t {2}, ::std::int8_t {12});
+   check(::std::uint64_t {6}, ::std::int32_t {2}, ::std::uint64_t {3}, true);
+   check(1.5, 2.0f, 3.0);
+   check(7, 0.5, 0);
+
+   Verbs::Multiply multiple;
+   multiple.SetArgument(Many {2, 3});
+   multiple.In(4);
+   REQUIRE(Flow::ExecuteVerb({}, multiple, true));
+   REQUIRE(multiple.GetOutput() == Many {24});
+
+   Verbs::Multiply zero {0};
+   zero.In(6).SetMass(-1);
+   REQUIRE_FALSE(Flow::ExecuteVerb({}, zero, true));
+   Verbs::Multiply overflow {2};
+   overflow.In(::std::numeric_limits<int>::max());
+   REQUIRE_FALSE(Flow::ExecuteVerb({}, overflow, true));
+   Verbs::Multiply divisionOverflow {-1};
+   divisionOverflow.In(::std::numeric_limits<int>::min()).SetMass(-1);
+   REQUIRE_FALSE(Flow::ExecuteVerb({}, divisionOverflow, true));
+   Verbs::Multiply outOfRange {-1};
+   outOfRange.In(1u);
+   REQUIRE_FALSE(Flow::ExecuteVerb({}, outOfRange, true));
+
+}
 
 TEST_CASE("Parsing verbs with missing operands") {
    CHECK("? conjunct 1"_code.Parse() == Many {Verbs::Conjunct {1_real}.In(Many::Past())});
@@ -51,6 +92,16 @@ TEST_CASE("Timed verbs execute in deadline order and can be replayed") {
       REQUIRE(flow.Update(100ms, result));
       REQUIRE(result.IsEmpty());
    }
+}
+
+TEST_CASE("A temporal flow can dump an empty referenced context") {
+   Many owner {Text {"owner"}};
+   Many payload;
+   Temporal flow;
+   const auto type = MetaDataOf<Many const*>();
+   CHECK(type.GetShortestUnambiguousToken() == type.GetName());
+   CHECK_NOTHROW(flow.Push(&owner, &payload));
+   CHECK_NOTHROW(flow.Dump());
 }
 
 SCENARIO("Parsing scripts with corner cases") {

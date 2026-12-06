@@ -22,6 +22,7 @@
 #include <Langulus/Verbs/Equal.hpp>
 #include <Langulus/Verbs/Lower.hpp>
 #include <Langulus/Verbs/Greater.hpp>
+#include <Langulus/Verbs/Multiply.hpp>
 
 #include <Langulus/Utils/ASCII.hpp>
 
@@ -318,6 +319,7 @@ Many Code::Parse(bool optimize) const {
    (void)MetaVerbOf<Verbs::Lower>();
    //(void)MetaVerbOf<Verbs::LowerOrEqual>();
    (void)MetaVerbOf<Verbs::Greater>();
+   (void)MetaVerbOf<Verbs::Multiply>();
    //(void)MetaVerbOf<Verbs::GreaterOrEqual>();
 
    // Parse                                                             
@@ -845,18 +847,11 @@ size_t OperatorParser::ParseContent(
 ///   @param rhs the content to insert                                        
 ///   @param lhs the place where the content will be inserted                 
 void OperatorParser::InsertContent(Many& rhs, Many& lhs) {
-   /*using RTTI::DMeta;
-   using RTTI::TMeta;
-   using RTTI::VMeta;*/
-
-   if (/*not lhs.IsTyped() or*/ not lhs) {
+   if (not lhs) {
       // If output is untyped, we directly push content, regardless     
       // if it's filled with something or not - a scope is a scope.     
       // If empty, it will just merge states.                           
-      //const auto stateBackup = lhs.GetState();
-      //lhs.ResetState();
       lhs.Compose(Move(rhs));
-      //lhs.SetState(stateBackup);
       LglsVerbose(Flow, "Untyped content: ", Logger::Cyan, lhs);
    }
    else if (lhs.Is<DMeta>()) {
@@ -877,10 +872,11 @@ void OperatorParser::InsertContent(Many& rhs, Many& lhs) {
          LglsVerbose(Flow, "Instantiated tag: ", Logger::Cyan, lhs);
       }
       else if (not meta.GetProducer()) {
+         Any constExpr;
+         constExpr.SetType(meta);
+
          if (not rhs and meta.GetDefaultConstructor()) {
             // Invoke default-construction                              
-            Any constExpr;
-            constExpr.SetType(meta);
             constExpr.Emplace();
             lhs.EraseAt(Index::Last);
             lhs.Compose(Abandon(constExpr));
@@ -888,19 +884,11 @@ void OperatorParser::InsertContent(Many& rhs, Many& lhs) {
          }
          else {
             // Invoke the descriptor-constructor only if we have to     
-            TODO();
-            LglsVerbose(Flow, "Instantiated describe-constructed constexpr item: ", Logger::Cyan, lhs);
-            /*Recipe outputConstruct {meta, Move(rhs)};
-            Verbs::Create creator {&outputConstruct};
-            if (creator.RunUnary()) {
-               LglsVerbose(Flow, "Describe-constructed: ", Logger::Cyan, creator.GetOutput());
-               lhs.EraseAt(Index::Last);
-               lhs.Compose(Abandon(creator.GetOutput()));
-               return;
-            }
-
+            LglsAssert(meta.GetDescribeConstructor(), "Item no describe-constructible");
+            constExpr.Emplace(Describe {Neat {Move {rhs}}});
             lhs.EraseAt(Index::Last);
-            lhs.Compose(Abandon(outputConstruct));*/
+            lhs.Compose(Abandon(constExpr));
+            LglsVerbose(Flow, "Instantiated describe-constructed constexpr item: ", Logger::Cyan, lhs);
          }
       }
       else {
@@ -1172,6 +1160,31 @@ static bool IsLiteralOperand(Many const& operand) {
    return literal;
 }
 
+static bool IsCompileTimeOperand(Many const& operand) {
+   if (!operand.IsValid())
+      return true;
+   if (operand.IsMissing() || operand.IsSparse())
+      return false;
+
+   bool ready = true;
+   const auto check = [&](Many const& child) {
+      return ready = IsCompileTimeOperand(child);
+   };
+   if (operand.IsDeep())
+      operand.ForEach([&](Many const& child) { return check(child); });
+   else operand.ForEach(
+      [&](Verb const& verb) {
+         if (verb.IsDone())
+            return ready = verb.GetOutput().IsValid() && check(verb.GetOutput());
+         return ready = !verb.GetCharge().IsFlowDependent()
+                     && check(verb.GetLHS()) && check(verb.GetRHS());
+      },
+      [&](Tag const& tag) { return check(tag.GetData()); },
+      [&](Recipe const& recipe) { return check(recipe.GetDescriptor()); }
+   );
+   return ready;
+}
+
 /// Execute a reflected verb operator                                         
 ///   @param op the operator to execute                                       
 ///   @param input the code to parse                                          
@@ -1209,9 +1222,8 @@ size_t OperatorParser::ParseReflected(
    op.SetArgument(Abandon(parsed_arguments));
 
    if (optimize and not op.GetCharge().IsFlowDependent()
-   and not op.GetLHS().IsMissing()
-   and not op.GetRHS().IsMissing()) {
-      //TODO sparse contexts/arguments should be considered impure and therefore flow-dependent
+   and IsCompileTimeOperand(op.GetLHS())
+   and IsCompileTimeOperand(op.GetRHS())) {
       // Try executing operator at compile-time                         
       LglsVerboseFlowScoped("Attempting compile-time execution of {", op,
          "} (a.k.a. ", op.GetVerb().GetPositiveName(), ")");
@@ -1245,10 +1257,13 @@ size_t OperatorParser::ParseReflected(
                // two containers.                                             
          //Many opSrcBackup = Move(op.GetLHS());
          try {
-            if (op.Run()) {
+            // Integration marks nested verbs done, even if this speculative
+            // compile-time execution later fails.
+            auto integrated = Verb {Clone(op)};
+            if (Flow::IntegrateVerb({}, integrated, true) and integrated.Run()) {
                // The verb was executed at compile-time, so directly       
                // substitute LHS with the verb's output                    
-               lhs = Move(op.GetOutput());
+               lhs = Move(integrated.GetOutput());
                LglsVerboseFlow(Logger::DarkGreen, "Verb was executed at compile-time, resulting in {", lhs, '}');
                return progress;
             }

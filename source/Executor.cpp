@@ -417,6 +417,25 @@ bool Flow::Execute(
    return true;
 }
 
+namespace {
+   bool InspectVerbContext(Many const& context, bool& allSatisfied) {
+      bool found = false;
+      if (context.Is<Verb>()) {
+         context.ForEach([&](Verb const& nested) {
+            found = true;
+            allSatisfied &= nested.IsDone() and not nested.GetOutput().IsEmpty()
+                         and not nested.GetOutput().IsMissingDeep();
+         });
+      }
+      else if (context.IsDeep()) {
+         context.ForEach([&](Many const& nested) {
+            found |= InspectVerbContext(nested, allSatisfied);
+         });
+      }
+      return found;
+   }
+}
+
 /// Integrate all parts of a verb inside this environment                     
 ///   @param context [in/out] the context for integration                     
 ///   @param verb [in/out] verb to integrate                                  
@@ -426,6 +445,8 @@ bool Flow::Execute(
 bool Flow::IntegrateVerb(Many const& environment, Verb& verb, const bool silent) {
    // Integrate the verb source to environment                          
    Many localSource;
+   bool sourceSatisfied = true;
+   const bool sourceContainsVerb = InspectVerbContext(verb.GetLHS(), sourceSatisfied);
    if (not verb.GetLHS().Is<Redundant>()) {
       bool unusedSkipVerbs = false;
       if (not Flow::Execute(verb.GetLHS(), environment, localSource, true, unusedSkipVerbs, silent)) {
@@ -436,8 +457,40 @@ bool Flow::IntegrateVerb(Many const& environment, Verb& verb, const bool silent)
    }
    else localSource = verb.GetLHS().As<Redundant>().mContent;
 
-   if (not localSource.IsValid())
-      localSource = environment;
+   sourceSatisfied = true;
+   InspectVerbContext(verb.GetLHS(), sourceSatisfied);
+   if (not sourceSatisfied) {
+      if (not silent)
+         Logger::Error("Unsatisfied or outputless verb in execution context: ", verb);
+      return false;
+   }
+
+   if (not localSource.IsValid()) {
+      if (sourceContainsVerb) {
+         if (not silent)
+            Logger::Error("Verb in execution context produced no output: ", verb);
+         return false;
+      }
+      bool satisfied = true;
+      if (InspectVerbContext(environment, satisfied)) {
+         if (not satisfied) {
+            if (not silent)
+               Logger::Error("Unsatisfied verb in execution context: ", verb);
+            return false;
+         }
+         bool unusedSkipVerbs = false;
+         if (not Flow::Execute(environment, {}, localSource, true, unusedSkipVerbs, silent))
+            return false;
+      }
+      else localSource = environment;
+   }
+
+   bool satisfied = true;
+   if (InspectVerbContext(localSource, satisfied)) {
+      if (not silent)
+         Logger::Error("Unresolved verb in execution context: ", verb);
+      return false;
+   }
 
    // Integrate the verb argument to the source                         
    const Many flow = verb.GetRHS();

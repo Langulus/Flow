@@ -99,3 +99,7 @@ namespace Langulus
       return Flow::Code(Annies::Text::FromText(text, size)).Parse();
    }
 }
+
+#ifndef LANGULUS_CODE_INCLUDED
+#define LANGULUS_CODE_INCLUDED
+#endif

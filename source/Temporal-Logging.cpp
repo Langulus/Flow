@@ -82,6 +82,9 @@ void Temporal::DumpSeparator(Many const& data, bool newline, bool& first) {
 /// Inner nested dumper                                                       
 ///   @return true if stuff was dumped on a new line                          
 bool Temporal::DumpInner(Many const& data, bool newline, bool& first) {
+   if (data.IsEmpty())
+      return false;
+
    Text serial;
    Langulus::Serialize(data, serial);
    const bool tooLong = serial.GetCount() > CarryOverLimit;

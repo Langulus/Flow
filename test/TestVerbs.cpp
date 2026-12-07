@@ -6,10 +6,49 @@
 /// SPDX-License-Identifier: GPL-3.0-or-later                                 
 ///                                                                           
 #include "Common.hpp"
-#include <Langulus/SerializeText.hpp>
+#include <Langulus/Text.hpp>
 #include <Langulus/Code.hpp>
+#include <Langulus/Verbs/SelectCore.hpp>
+#include <Langulus/Verbs/CreateCore.hpp>
+#include <Langulus/Verbs/Create.hpp>
 #include <Langulus/Verbs/Select.hpp>
 #include <Langulus/Verbs/Do.hpp>
+
+struct VerbTestProduct {
+   explicit VerbTestProduct(Describe&&) {}
+};
+
+TEST_CASE("Select serializes after including its core header") {
+   Verbs::Select select;
+   Text text;
+   REQUIRE(Serialize(select, text));
+   REQUIRE(text == ".");
+}
+
+TEST_CASE("Create retains its recipe ability with the core header") {
+   static_assert(CT::AbleBinary<Recipe, Verbs::Create>);
+   static_assert(CT::AbleBinary<Many, Verbs::Do>);
+   static_assert(CT::AbleBinary<Tag, Verbs::Do>);
+
+   auto recipe = Recipe::For<VerbTestProduct>();
+   Verbs::Create create;
+   REQUIRE(InvokeAbility(recipe, create));
+   REQUIRE(create.GetOutput().Is<VerbTestProduct>());
+   REQUIRE(create.GetOutput().GetCount() == 1);
+
+   const auto& abilities = MetaDataOf<Recipe>().GetOrigin().GetVerbs();
+   const auto found = abilities.find(MetaVerbOf<Verbs::Create>().GetDefinition());
+   REQUIRE(found != abilities.end());
+   REQUIRE(found->second.binary);
+   Verbs::Create reflected;
+   REQUIRE(found->second.binary(&recipe, reinterpret_cast<Verb&>(reflected)));
+   REQUIRE(reflected.GetOutput().Is<VerbTestProduct>());
+
+   recipe.SetMass(0);
+   Verbs::Create empty;
+   REQUIRE(InvokeAbility(recipe, empty));
+   REQUIRE(empty.GetOutput().IsEmpty());
+}
 
 
 SCENARIO("Text capsulation in verbs") {

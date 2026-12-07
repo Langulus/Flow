@@ -46,6 +46,15 @@ Verbs::Create {MetaDataOf<Things::Window>()}.In(&some_object).Run();
 
 Both examples have the same effect.
 
+For code that only needs the verb interfaces, `Verbs/SelectCore.hpp` and
+`Verbs/CreateCore.hpp` avoid their aggregate headers' text or descriptor
+implementations. Include the corresponding `Verbs/Select.hpp` or
+`Verbs/Create.hpp` before using verb text serialization, and include the
+relevant `Annies/Functional` headers for container operations. Ability
+declarations remain visible through `CreateCore.hpp`. Constructing `Create`
+with only its core header also requires `Annies/Functional/Compare.hpp` and
+`Annies/Functional/Insert.hpp` for recipe reflection.
+
 ## Missing and future values
 
 The `?` and `??` operators represent missing past and future values.

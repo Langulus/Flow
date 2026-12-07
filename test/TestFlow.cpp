@@ -57,6 +57,16 @@ TEST_CASE("Built-in numbers support multiplication and division") {
 
 }
 
+TEST_CASE("Do preserves tags while dispatching a flow") {
+   Tag tagged = Tag::From(MetaTagOf<Tags::Name>(), 6_real);
+   Verbs::Do dispatch {Piecewise, Verbs::Multiply {2_real}};
+   REQUIRE(InvokeAbility(tagged, dispatch));
+   REQUIRE(dispatch.GetOutput().Is<Tag>());
+   const auto& output = dispatch.GetOutput().As<Tag>();
+   REQUIRE(output.GetTag() == tagged.GetTag());
+   REQUIRE(output.GetData() == Many {12_real});
+}
+
 TEST_CASE("Parsing verbs with missing operands") {
    CHECK("? conjunct 1"_code.Parse() == Many {Verbs::Conjunct {1_real}.In(Many::Past())});
    CHECK("?? conjunct 1"_code.Parse() == Many {Verbs::Conjunct {1_real}.In(Many::Future())});

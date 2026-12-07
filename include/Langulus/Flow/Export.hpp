@@ -6,17 +6,8 @@
 /// SPDX-License-Identifier: GPL-3.0-or-later                                 
 ///                                                                           
 #pragma once
-#include <Langulus/Core.hpp>
+#include <Langulus/Flow/API.hpp>
 #include <Langulus/TTag.hpp>
-
-#if defined(LANGULUS_EXPORT_ALL) || defined(LANGULUS_EXPORT_FLOW)
-   #define LANGULUS_API_FLOW() LANGULUS_EXPORT()
-#else
-   #define LANGULUS_API_FLOW() LANGULUS_IMPORT()
-#endif
-
-/// Make the rest of the code aware, that Langulus::Flow has been included    
-#define LANGULUS_LIBRARY_FLOW() 1
 
 
 LANGULUS_DEFINE_TAG(Logger,

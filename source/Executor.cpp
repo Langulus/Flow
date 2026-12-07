@@ -39,6 +39,141 @@
 
 using namespace Langulus;
 
+namespace Langulus::Flow::Inner
+{
+   bool DefaultCreateRecipe(Annies::Recipe const& recipe, Verbs::Create& verb) {
+      LglsAssumeDev(verb.GetRHS().IsEmpty(),
+         "Should be unary");
+      LglsAssumeDev(not recipe.GetTarget().GetProducer(),
+         "Recipe requires runtime creation");
+      LglsAssumeDev(not recipe.IsMissingDeep(),
+         "Recipe has to be solved first");
+      LglsAssumeDev(recipe.GetCharge().mass * verb.GetMass() >= 0,
+         "Destruction can't be performed without context from which to remove");
+
+      size_t count = size_t(recipe.GetCharge().mass);
+      if (not count)
+         return true;
+
+      auto created = Annies::Many::Typed(recipe.GetTarget());
+      const auto arguments = Annies::Neat {recipe.GetDescriptor()};
+      if (arguments) {
+         // Describe-construct
+         for (size_t i = 0; i < count; ++i)
+            created.Insert(Describe(arguments));
+      }
+      else {
+         // Default-construct
+         created.InsertDefault(count);
+      }
+
+      // Commit and satisfy even if nothing was inserted
+      verb << Abandon(created);
+      return true;
+   }
+
+   bool DefaultDoMany(Annies::Many const& lhs, Verbs::Do& verb) {
+      // The verb(s) we'll be executing
+      const auto flow = verb.GetRHS();
+      // The place were the results of execution will go
+      auto& output = verb.GetOutput();
+
+      // First we check if we can execute the flow in 'lhs'
+      bool unusedSkipVerbslhs = false;
+      if (Flow::Execute(flow, lhs, output, false, unusedSkipVerbslhs, false))
+         return true;
+
+      // If reached, then we proceed with dispatching and executing
+      // inside 'lhs's elements themselves.
+      output = Many::CopyStates(lhs);
+
+      // What kind of data does 'mContext' hold? Is it capable of
+      // dispatching? If so, do that and ignore anything else.
+      // This is where deep containers get nested before executing
+      // any verbs. The verb's argument will get eventually run in
+      // a context that cares about it.
+      auto resolver = lhs.GetType().GetOrigin().GetResolver();
+      if (not resolver) {
+         // No resolver is available, which means no dynamic_casts,
+         // so all types are just as they appear, and we can check
+         // all of them for abilities once.
+         auto& abilities = lhs.GetType().GetOrigin().GetVerbs();
+         auto found_dispatcher = abilities.find(MetaVerbOf<Verbs::Do>().GetDefinition());
+         if (found_dispatcher != abilities.end() and found_dispatcher->second.binary) {
+            // Custom reflected dispatcher is available.
+            // It's your responsibility to implement it adequately.
+            // Keep in mind, that once you declare a custom Do for
+            // your type, you no longer rely on reflected bases'
+            // verbs or default verbs. You must invoke those by
+            // yourself in your dispatcher - the custom dispatcher
+            // provides full control!
+            auto dispatch = Verbs::Do::Like(verb);
+            size_t successCount = 0;
+            for (auto handle : lhs) {
+               if (found_dispatcher->second.binary(handle.GetDense().data, reinterpret_cast<Verb&>(dispatch))) {
+                  output.Compose(Move(dispatch.GetOutput()));
+                  ++successCount;
+                  dispatch.Clear();
+               }
+            }
+            return successCount > 0;
+         }
+
+         //
+         // If reached, then contained type has no dispatcher. Time
+         // to run the verb's argument inside whatever context there
+         // is. Thing is, the argument might contain a whole
+         // hierarchy of verbs, and we must preserve that.
+         size_t successCount = 0;
+         for (auto handle : lhs) {
+            //TODO magic bools here. maybe carry state with verbs and use it as arguments here?
+            bool unusedSkipVerbs = false;
+            // LOCAL (not upstream): Refer, not Absorb - lhs is const and keeps
+            // its references; absorbing drops one per element when the
+            // temporary dies ("Resurrecting a disused allocation").
+            if (Flow::Execute(flow, Many {Refer(handle)}, output, false, unusedSkipVerbs, false))
+               ++successCount;
+         }
+         return successCount > 0;
+      }
+      else {
+         // Type is resolvable - probably abstract pointer. This
+         // means that each element must be resolved to its concrete
+         // type using dynamic_cast, and might end up possessing
+         // completely different abilities.
+         const auto flow = verb.GetRHS();
+         size_t successCount = 0;
+         for (auto handle : lhs) {
+            auto resolved = resolver(handle.GetDense().data);
+            auto& abilities = resolved.type.GetVerbs();
+            auto found_dispatcher = abilities.find(MetaVerbOf<Verbs::Do>().GetDefinition());
+            if (found_dispatcher != abilities.end() and found_dispatcher->second.binary) {
+               // Custom reflected dispatcher is available
+               auto dispatch = Verbs::Do::Like(verb);
+               if (found_dispatcher->second.binary(resolved.data, reinterpret_cast<Verb&>(dispatch))) {
+                  output.Compose(Move(dispatch.GetOutput()));
+                  ++successCount;
+               }
+            }
+            else {
+               // No dispatcher for that particular resolved element
+               //TODO magic bools here. maybe carry state with verbs and use it as arguments here?
+               bool unusedSkipVerbs = false;
+               if (Flow::Execute(flow, Many {Absorb, resolved}, output, false, unusedSkipVerbs, false))
+                  ++successCount;
+            }
+         }
+         return successCount > 0;
+      }
+   }
+
+   bool DefaultDoTag(Annies::Tag const& tag, Verbs::Do& verb) {
+      Langulus::InvokeAbility(tag.GetData(), verb);
+      verb.GetOutput() = Tag::From(tag, Move(verb.GetOutput()));
+      return true;
+   }
+}
+
 namespace
 {
 /// Nested AND scope execution                                                

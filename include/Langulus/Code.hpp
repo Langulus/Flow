@@ -11,7 +11,7 @@
 #include <Langulus/Many.hpp>
 #include <Langulus/TVerb.hpp>
 #include <Langulus/CT/Charged.hpp>
-#include "Langulus/RTTI/Definition.hpp"
+#include "Langulus/PORI/Definition.hpp"
 #include "Flow/Export.hpp"
 
 

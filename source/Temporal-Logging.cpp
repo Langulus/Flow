@@ -8,10 +8,7 @@
 #include <Langulus/Flow/Missing.hpp>
 #include <Langulus/Flow/Entangled.hpp>
 #include <Langulus/Temporal.hpp>
-
-#include <Langulus/Annies/Functional/ForEach.hpp>
-#include <Langulus/Annies/Functional/Compare.hpp>
-#include <Langulus/Annies/Functional/Remove.hpp>
+#include <Langulus/Neat.hpp>
 
 using namespace Langulus::Flow;
 

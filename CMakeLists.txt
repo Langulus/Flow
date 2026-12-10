@@ -23,7 +23,7 @@ file(GLOB_RECURSE
 # Build and install Flow library												
 add_langulus_library(LangulusFlow
    SOURCES  $<TARGET_OBJECTS:LangulusLogger>
-            $<TARGET_OBJECTS:LangulusPORI>
+            $<TARGET_OBJECTS:LangulusReflection>
             $<TARGET_OBJECTS:LangulusFractalloc>
             $<TARGET_OBJECTS:LangulusPercist>
             $<TARGET_OBJECTS:LangulusAnnies>

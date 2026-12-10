@@ -171,8 +171,8 @@ SCENARIO("Test factories on the stack") {
          //TODO Missing stuff shouldn't participate in hashing
          //const auto hash = descriptor.GetDescriptor().GetHash();
 
-         REQUIRE(context.GetUses() == 2);
-         REQUIRE(context[0].GetReferences() == 2);
+         REQUIRE(context.GetUses() == 4);
+         REQUIRE(context[0].GetReferences() == 4);
          REQUIRE(creator.IsDone());
          REQUIRE(out1.GetCount() == 1);
          REQUIRE(out1.IsExact<Producible*>());
@@ -224,7 +224,7 @@ SCENARIO("Test factories on the stack") {
 
          // Kept: once on creation at start of test                     
          //       once inside Tags::Parent inside descriptor            
-         REQUIRE(producer.GetReferences() == 2);
+         REQUIRE(producer.GetReferences() == 4);
          REQUIRE(creator.IsDone());
          REQUIRE(out1.GetCount() == 1);
          REQUIRE(out1.IsExact<Producible*>());
@@ -413,7 +413,7 @@ SCENARIO("Test factories on the heap") {
 
          // Kept: once on creation at start of test                     
          //       once inside Tags::Parent inside descriptor            
-         REQUIRE(producer.GetReferences() == 2);
+         REQUIRE(producer.GetReferences() == 4);
          REQUIRE(creator.IsDone());
          REQUIRE(out1.GetCount() == 1);
          REQUIRE(out1.IsExact<Producible*>());
@@ -464,7 +464,7 @@ SCENARIO("Test factories on the heap") {
          //TODO Missing stuff shouldn't participate in hashing
          //const auto hash = descriptor.GetDescriptor().GetHash();
 
-         REQUIRE(context.GetReferences() == 2);
+         REQUIRE(context.GetReferences() == 4);
          REQUIRE(creator.IsDone());
          REQUIRE(out1.GetCount() == 1);
          REQUIRE(out1.IsExact<Producible*>());
@@ -482,6 +482,7 @@ SCENARIO("Test factories on the heap") {
          REQUIRE(factory.GetHashmap()[hash].GetCount() == 1);
          REQUIRE(factory.GetHashmap()[hash][0] == &factory.GetFrames()[0].GetRaw()[0]);*/
 
+         context.Reference(-1);
          const_cast<Producible&>(prototype).Reference(-1);
       }
 

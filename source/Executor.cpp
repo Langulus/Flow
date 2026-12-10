@@ -16,6 +16,7 @@
 #include <Langulus/SerializeText.hpp>
 
 #include <Langulus/Verbs/Do.hpp>
+#include <Langulus/Verbs/Conjunct.hpp>
 #include <Langulus/Verbs/Interpret.hpp>
 #include <Langulus/Verbs/Create.hpp>
 
@@ -73,6 +74,9 @@ namespace Langulus::Flow::Inner
    }
 
    bool DefaultDoMany(Annies::Many const& lhs, Verbs::Do& verb) {
+      if (lhs.IsMissing() or verb.IsMissing())
+         return false;
+
       // The verb(s) we'll be executing
       const auto flow = verb.GetRHS();
       // The place were the results of execution will go
@@ -321,16 +325,12 @@ bool ExecuteAND(
             // Shallow-copy the verb to make it mutable              
             // Also resets its output                                
             auto verb = Verb::Like(constVerb).In(constVerb.GetLHS());
-            if (verb.IsMissing()) {
-               if (integrate) {
-                  output.Compose(verb);
+            const bool canDefer = integrate and constVerb.IsMissing();
+            if (not Flow::ExecuteVerb(environment, verb, silent or canDefer)) {
+               if (canDefer) {
+                  output.Compose(constVerb);
                   return Loop::Continue;
                }
-               else LglsError("Aborting execution of missing verb: ", verb);
-            }
-
-            // Execute the verb                                      
-            if (not Flow::ExecuteVerb(environment, verb, silent)) {
                if (silent)
                   throw Exception("Verb AND failure");
                else
@@ -459,17 +459,13 @@ bool ExecuteOR(
 
             // Shallow-copy the verb to make it mutable                 
             // Also resets its output                                   
-            auto verb = Verb::Like(constVerb);
-            if (verb.IsMissing()) {
-               if (integrate) {
-                  output.Compose(verb);
-                  return Loop::Continue;
-               }
-               else LglsError("Trying to execute a missing verb: ", verb);
-            }
-
-            if (not Flow::ExecuteVerb(environment, verb, silent))
+            auto verb = Verb::Like(constVerb).In(constVerb.GetLHS());
+            const bool canDefer = integrate and constVerb.IsMissing();
+            if (not Flow::ExecuteVerb(environment, verb, silent or canDefer)) {
+               if (canDefer)
+                  output.Compose(constVerb);
                return Loop::Continue;
+            }
 
             executed = true;
             output.Compose(Abandon(verb.GetOutput()));
@@ -519,9 +515,8 @@ bool Flow::Execute(
 ) {
    auto results = Many::CopyStates(flow);
    if (flow) {
-      if (flow.IsSparse()) {
-         // Sparse contents are always simply forwarded (if integrating)
-         // and never executed.                                         
+      if (flow.IsSparse() or flow.IsMissing()) {
+         // Forward sparse contents and missing filters without executing them.
          if (integrate) {
             results.Compose(flow);
             LglsVerbose(Verbose, Logger::Green, "AND scope forwarded: {", flow, "}");
@@ -558,8 +553,8 @@ namespace {
       if (context.Is<Verb>()) {
          context.ForEach([&](Verb const& nested) {
             found = true;
-            allSatisfied &= nested.IsDone() and not nested.GetOutput().IsEmpty()
-                         and not nested.GetOutput().IsMissingDeep();
+            allSatisfied &= nested.IsDone()
+                         and (nested.GetOutput() or nested.GetOutput().IsMissing());
          });
       }
       else if (context.IsDeep()) {
@@ -733,6 +728,10 @@ static bool DispatchVerb(Many const& context, Verb& verb, const bool silent) {
       // absorbing would drop one reference per dispatch when the temporary
       // dies, until the producer's allocation reads as disused.
       local.In(Many {Refer(handle)});
+      if (context.IsPast())
+         local.GetLHS().EnablePast();
+      if (context.IsFuture())
+         local.GetLHS().EnableFuture();
       if (ExecuteVerbFlat(local, silent)) {
          verb << Abandon(local.GetOutput());
          ++succeeded;
@@ -758,6 +757,12 @@ bool Flow::ExecuteVerb(Many const& environment, Verb& verb, const bool silent) {
    }
 
    if (verb.IsVerb<Verbs::Do>()) {
+      if (verb.IsMissing()) {
+         if (not silent)
+            Logger::Error("Do requires resolved operands: ", verb);
+         return false;
+      }
+
       // A Do verb is done at this point, because the subverbs          
       // inside (if any) should be done in the integration phase. This  
       // also acts as regression protection. All we need to make sure   

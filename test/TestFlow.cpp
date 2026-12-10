@@ -18,6 +18,7 @@
 #include <Langulus/Verbs/Multiply.hpp>
 #include <limits>
 
+
 TEST_CASE("Built-in numbers support multiplication and division") {
    REQUIRE("2 * 3"_code.Parse() == Many {6_real});
    REQUIRE("6 / 2"_code.Parse() == Many {3_real});
@@ -68,12 +69,106 @@ TEST_CASE("Do preserves tags while dispatching a flow") {
 }
 
 TEST_CASE("Parsing verbs with missing operands") {
-   CHECK("? conjunct 1"_code.Parse() == Many {Verbs::Conjunct {1_real}.In(Many::Past())});
-   CHECK("?? conjunct 1"_code.Parse() == Many {Verbs::Conjunct {1_real}.In(Many::Future())});
-   CHECK("1 conjunct ?"_code.Parse() == Many {Verbs::Conjunct {}.SetArgument(Many::Past()).In(1_real)});
-   CHECK("1 conjunct ??"_code.Parse() == Many {Verbs::Conjunct {}.SetArgument(Many::Future()).In(1_real)});
-   CHECK("? conjunct ??"_code.Parse() == Many {Verbs::Conjunct {}.SetArgument(Many::Future()).In(Many::Past())});
+   CHECK("? conjunct 1"_code.Parse(false) == Many {Verbs::Conjunct {1_real}.In(Many::Past())});
+   CHECK("?? conjunct 1"_code.Parse(false) == Many {Verbs::Conjunct {1_real}.In(Many::Future())});
+   CHECK("1 conjunct ?"_code.Parse(false) == Many {Verbs::Conjunct {}.SetArgument(Many::Past()).In(1_real)});
+   CHECK("1 conjunct ??"_code.Parse(false) == Many {Verbs::Conjunct {}.SetArgument(Many::Future()).In(1_real)});
+   CHECK("? conjunct ??"_code.Parse(false) == Many {Verbs::Conjunct {}.SetArgument(Many::Future()).In(Many::Past())});
    CHECK("1 conjunct 2"_code.Parse() == Many {1_real, 2_real});
+}
+
+TEST_CASE("Conjunction preserves missing operands when optimized") {
+   const auto checkPair = [](Many const& result, bool firstPast, bool secondPast, bool isOr) {
+      REQUIRE(result.IsDeep());
+      REQUIRE(result.GetCount() == 2);
+      CHECK_FALSE(result.IsMissing());
+      CHECK(result.IsOr() == isOr);
+      CHECK(result.AsAt<Many>(0).IsPast() == firstPast);
+      CHECK(result.AsAt<Many>(0).IsFuture() == !firstPast);
+      CHECK(result.AsAt<Many>(1).IsPast() == secondPast);
+      CHECK(result.AsAt<Many>(1).IsFuture() == !secondPast);
+   };
+
+   checkPair("?, ??"_code.Parse(), true, false, false);
+   checkPair("? conjunct ?"_code.Parse(), true, true, false);
+   checkPair("?? or ?"_code.Parse(), false, true, true);
+
+   const auto leftMissing = "? conjunct 1"_code.Parse();
+   REQUIRE(leftMissing.IsDeep());
+   REQUIRE(leftMissing.GetCount() == 2);
+   CHECK_FALSE(leftMissing.IsMissing());
+   CHECK(leftMissing.AsAt<Many>(0).IsPast());
+   CHECK(leftMissing.AsAt<Many>(1).As<Real>() == 1_real);
+
+   const auto rightMissing = "1 conjunct ??"_code.Parse();
+   REQUIRE(rightMissing.IsDeep());
+   REQUIRE(rightMissing.GetCount() == 2);
+   CHECK_FALSE(rightMissing.IsMissing());
+   CHECK(rightMissing.AsAt<Many>(0).As<Real>() == 1_real);
+   CHECK(rightMissing.AsAt<Many>(1).IsFuture());
+
+   const auto chained = "?, ??, 1"_code.Parse();
+   REQUIRE(chained.IsDeep());
+   REQUIRE(chained.GetCount() == 3);
+   CHECK_FALSE(chained.IsMissing());
+   CHECK(chained.AsAt<Many>(0).IsPast());
+   CHECK(chained.AsAt<Many>(1).IsFuture());
+   CHECK(chained.AsAt<Many>(2).As<Real>() == 1_real);
+
+   for (bool isOr : {false, true}) {
+      const Code code = isOr ? Code {"? or ?? or ?"} : Code {"?, ??, ?"};
+      const auto result = code.Parse();
+      REQUIRE(result.IsDeep());
+      REQUIRE(result.GetCount() == 3);
+      CHECK_FALSE(result.IsMissing());
+      CHECK(result.IsOr() == isOr);
+      CHECK(result.AsAt<Many>(0).IsPast());
+      CHECK(result.AsAt<Many>(1).IsFuture());
+      CHECK(result.AsAt<Many>(2).IsPast());
+   }
+
+   const auto typed = "number?, number??"_code.Parse();
+   checkPair(typed, true, false, false);
+   CHECK(typed.AsAt<Many>(0).As<DMeta>() == MetaOf<AbstractNumber>());
+   CHECK(typed.AsAt<Many>(1).As<DMeta>() == MetaOf<AbstractNumber>());
+
+   const auto nested = "(? * 2), ??"_code.Parse();
+   REQUIRE(nested.IsDeep());
+   REQUIRE(nested.GetCount() == 2);
+   REQUIRE(nested.AsAt<Many>(0).Is<Verb>());
+   CHECK(nested.AsAt<Many>(0).As<Verb>().GetLHS().IsPast());
+   CHECK(nested.AsAt<Many>(1).IsFuture());
+
+   const auto mixed = "(1 or 2), ?"_code.Parse();
+   REQUIRE(mixed.IsDeep());
+   REQUIRE(mixed.GetCount() == 2);
+   CHECK_FALSE(mixed.IsOr());
+   CHECK(mixed.AsAt<Many>(0).IsOr());
+   CHECK(mixed.AsAt<Many>(0).GetCount() == 2);
+   CHECK(mixed.AsAt<Many>(1).IsPast());
+}
+
+TEST_CASE("Missing operands remain unresolved when an operation cannot handle them") {
+   CHECK("? * 3"_code.Parse() == Many {Verbs::Multiply {3_real}.In(Many::Past())});
+   CHECK("3 * ??"_code.Parse() == Many {Verbs::Multiply {}.SetArgument(Many::Future()).In(3_real)});
+   const auto deferred = "? conjunct!4 ??"_code.Parse();
+   REQUIRE(deferred.Is<Verb>());
+   CHECK(deferred.As<Verb>().GetPrecedence() == 4);
+   CHECK(deferred.As<Verb>().GetLHS().IsPast());
+   CHECK(deferred.As<Verb>().GetRHS().IsFuture());
+   const auto dispatch = "? do ??"_code.Parse();
+   REQUIRE(dispatch.Is<Verb>());
+   CHECK(dispatch.As<Verb>().GetLHS().IsPast());
+   CHECK(dispatch.As<Verb>().GetRHS().IsFuture());
+
+   Many past {2_real, 3_real};
+   past.EnablePast();
+   Verbs::Multiply multiply {4_real};
+   multiply.In(past);
+   REQUIRE_FALSE(Flow::ExecuteVerb({}, multiply, true));
+   Verbs::Multiply missingFactor;
+   missingFactor.SetArgument(past).In(4_real);
+   REQUIRE_FALSE(Flow::ExecuteVerb({}, missingFactor, true));
 }
 
 TEST_CASE("Conjunction appends once to an ordered list") {
@@ -82,6 +177,26 @@ TEST_CASE("Conjunction appends once to an ordered list") {
    Verbs::Conjunct append {3_real};
    REQUIRE(append.In(Many {1_real, 2_real}).Run());
    REQUIRE(append.GetOutput() == folded);
+}
+
+TEST_CASE("Conjunction executes with missing operands in AND and OR scopes") {
+   for (bool isOr : {false, true}) {
+      Verbs::Conjunct verb;
+      verb.SetArgument(Many::Future()).In(Many::Past());
+      Many scope {Piecewise, verb};
+      if (isOr)
+         scope.EnableOr();
+
+      // A missing LHS must not be replaced by the ambient context.
+      Many output;
+      bool skipVerbs = false;
+      REQUIRE(Flow::Execute(scope, Many {7_real}, output, false, skipVerbs, true));
+      REQUIRE(output.IsDeep());
+      REQUIRE(output.GetCount() == 2);
+      CHECK_FALSE(output.IsMissing());
+      CHECK(output.AsAt<Many>(0).IsPast());
+      CHECK(output.AsAt<Many>(1).IsFuture());
+   }
 }
 
 TEST_CASE("Timed verbs execute in deadline order and can be replayed") {
@@ -284,8 +399,9 @@ SCENARIO("Parsing scripts with corner cases") {
 
    GIVEN("The script: Create!-1(Verb(?, ??))") {
       const Code code = "Create!-1(Verb(?, ??))";
-      TMany<Many> package {Many::Past(), Many::Future()};
-      Many const required = Verbs::Create {Many {Verb {package}}}.SetPrecedence(-1);
+      Many const required = Verbs::Create {
+         Piecewise, Verb {Many::Past(), Many::Future()}
+      }.SetPrecedence(-1);
 
       WHEN("Parsed") {
          const auto parsed = code.Parse();
@@ -300,7 +416,7 @@ SCENARIO("Parsing scripts with corner cases") {
       source << MetaOf<AbstractNumber>();
       Many argument = Many::Future();
       argument << MetaOf<AbstractNumber>();
-      Many const required = Verbs::Catenate {argument}.In(source);
+      Many const required = Verbs::Catenate {Absorb, argument}.In(source);
 
       WHEN("Parsed") {
          const auto parsed = code.Parse();
@@ -311,8 +427,8 @@ SCENARIO("Parsing scripts with corner cases") {
 
    GIVEN("The script: `is` = (? = ??)") {
       const Code code = "`is` = (? = ??)";
-      Many const package = Verbs::Associate {Many::Future()}.In(Many::Past());
-      Many const required = Verbs::Associate {package}.In("is"_txt);
+      Many const package = Verbs::Associate {Absorb, Many::Future()}.In(Many::Past());
+      Many const required = Verbs::Associate {Absorb, package}.In("is"_txt);
 
       WHEN("Parsed") {
          const auto parsed = code.Parse();
@@ -323,9 +439,9 @@ SCENARIO("Parsing scripts with corner cases") {
 
    GIVEN("The script: .Context = .Verb.??") {
       const Code code = ".Context = .Verb.??";
-      Many const package = Verbs::Select {Many::Future()}
+      Many const package = Verbs::Select {Absorb, Many::Future()}
          .In(Verbs::Select {MetaOf<Verb>()});
-      Many const required = Verbs::Associate {package}
+      Many const required = Verbs::Associate {Absorb, package}
          .In(Verbs::Select {MetaOf<Tags::Context>()});
 
       WHEN("Parsed") {
@@ -348,7 +464,7 @@ SCENARIO("Parsing scripts with corner cases") {
 
       const Code code = "Create!-1(Verb(?(Number,DMeta,Recipe), ??(Number,DMeta,Recipe)))";
       Many const required = Verbs::Create {
-         Many {Verb {a1, a2}}
+         Piecewise, Verb {a1, a2}
       }.SetPrecedence(-1);
 
       WHEN("Parsed") {
@@ -378,11 +494,11 @@ SCENARIO("Parsing scripts with corner cases") {
       Many futrNumber = Many::Future();
       futrNumber << MetaOf<AbstractNumber>();
 
-      Verbs::Catenate catenate {futrNumber};
-      catenate.In(pastNumber);
+      Verbs::Catenate catenate;
+      catenate.SetArgument(futrNumber).In(pastNumber);
 
-      Verbs::Conjunct conjunct {Many::Future()};
-      conjunct.In(Many::Past());
+      Verbs::Conjunct conjunct;
+      conjunct.SetArgument(Many::Future()).In(Many::Past());
       conjunct.SetPrecedence(4);
 
       Many required {catenate, conjunct};
@@ -397,7 +513,7 @@ SCENARIO("Parsing scripts with corner cases") {
 
    GIVEN("The script: ?.Thing(User).??") {
       const Code code = "?.Thing(User).??";
-      Many const required = Verbs::Select {Many::Future()}
+      Many const required = Verbs::Select {Absorb, Many::Future()}
          .In(
             Verbs::Select {
                Recipe::For<Thing>(MetaOf<User>())
@@ -424,7 +540,7 @@ SCENARIO("Parsing scripts with corner cases") {
 
    GIVEN("The script: ? = ??") {
       const Code code = "? = ??";
-      Many const required = Verbs::Associate {Many::Future()}
+      Many const required = Verbs::Associate {Absorb, Many::Future()}
          .In(Many::Past());
 
       WHEN("Parsed") {
@@ -440,14 +556,14 @@ SCENARIO("Parsing scripts with corner cases") {
       Many sessionOrUser {MetaOf<Session>(), MetaOf<User>()};
       sessionOrUser.EnableOr();
 
-      Verbs::Associate first {Many::Future()};
-      first.In(Many::Past());
+      Verbs::Associate first;
+      first.SetArgument(Many::Future()).In(Many::Past());
 
-      Verbs::Select second {Recipe::For<Thing>(sessionOrUser)};
+      Verbs::Select second {Recipe::For<Thing>(Absorb, sessionOrUser)};
       second.In(Many::Past());
 
-      Verbs::Select third {Many::Future()};
-      third.In(Many::Past());
+      Verbs::Select third;
+      third.SetArgument(Many::Future()).In(Many::Past());
 
       Many required {first, second, third};
       required.EnableOr();
@@ -461,7 +577,7 @@ SCENARIO("Parsing scripts with corner cases") {
 
    GIVEN("The script: ? create ??") {
       const Code code = "? create ??";
-      Many const required = Verbs::Create {Many::Future()}
+      Many const required = Verbs::Create {Absorb, Many::Future()}
          .In(Many::Past());
 
       WHEN("Parsed") {

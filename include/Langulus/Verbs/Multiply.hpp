@@ -76,7 +76,8 @@ namespace Langulus::CTTI
 
       static bool Default(LHS const& lhs, CT::Executable auto& verb) {
          Many const rhs = verb.GetRHS();
-         if (rhs.IsEmpty() or rhs.IsSparse() or rhs.IsDeep())
+         if (verb.GetLHS().IsMissing() or rhs.IsMissing()
+         or rhs.IsEmpty() or rhs.IsSparse() or rhs.IsDeep())
             return false;
 
          const auto mass = verb.GetMass();

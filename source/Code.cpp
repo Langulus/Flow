@@ -851,6 +851,13 @@ void OperatorParser::InsertContent(Many& rhs, Many& lhs) {
       // If output is untyped, we directly push content, regardless     
       // if it's filled with something or not - a scope is a scope.     
       // If empty, it will just merge states.                           
+      // A phase followed by a scope marks the scope's content as its filter.
+      if (not rhs.IsMissing()) {
+         if (lhs.IsPast())
+            rhs.EnablePast();
+         if (lhs.IsFuture())
+            rhs.EnableFuture();
+      }
       lhs.Compose(Move(rhs));
       LglsVerbose(Flow, "Untyped content: ", Logger::Cyan, lhs);
    }
@@ -1141,35 +1148,15 @@ size_t OperatorParser::ParseKeyword(
    return progress;
 }
 
-// Tags and recipes may wrap executable or missing operands of their own.
-static bool IsLiteralOperand(Many const& operand) {
-   if (!operand || operand.IsMissing() || operand.IsSparse() || operand.IsExecutable(0))
-      return false;
-   bool literal = true;
-   const auto check = [&](Many const& child) {
-      return literal = IsLiteralOperand(child);
-   };
-   if (operand.IsDeep())
-      operand.ForEach([&](Many const& child) { return check(child); });
-   else operand.ForEach(
-      [&](Tag const& tag) { return !tag.GetData().IsValid() || check(tag.GetData()); },
-      [&](Recipe const& recipe) {
-         const auto data = recipe.GetDescriptor();
-         return !data.IsValid() || check(data);
-      }
-   );
-   return literal;
-}
-
-static bool IsCompileTimeOperand(Many const& operand) {
+static bool IsCompileTimeOperand(Many const& operand, bool allowMissing = false) {
    if (!operand.IsValid())
       return true;
-   if (operand.IsMissing() || operand.IsSparse())
+   if ((!allowMissing && operand.IsMissing()) || operand.IsSparse())
       return false;
 
    bool ready = true;
    const auto check = [&](Many const& child) {
-      return ready = IsCompileTimeOperand(child);
+      return ready = IsCompileTimeOperand(child, allowMissing);
    };
    if (operand.IsDeep())
       operand.ForEach([&](Many const& child) { return check(child); });
@@ -1210,12 +1197,17 @@ size_t OperatorParser::ParseReflected(
       relevant, parsed_arguments, op.GetVerb().GetPrecedence(), optimize
    );
 
-   // A conjunction of literals constructs a list. Append to the parser's
-   // owned left operand instead of dispatching a copy of the growing tree.
-   if (optimize and op.IsVerb<Verbs::Conjunct>() and !op.GetCharge().IsCharged()
-   and !lhs.IsOr() and IsLiteralOperand(lhs) and IsLiteralOperand(parsed_arguments)) {
-      lhs.Compose(Move(parsed_arguments));
-      return progress;
+   // Grouping doesn't evaluate its operands. Keep unresolved branches intact
+   // and reuse the parser's owned left operand when extending a list.
+   if (optimize and op.IsVerb<Verbs::Conjunct>() and not op.GetCharge().IsFlowDependent()) {
+      const bool disjunct = op.GetMass() < 0;
+      const auto defaultMass = disjunct ? -Charge::DefaultMass : Charge::DefaultMass;
+      // Do not discard an explicit mass before nested flow charges are resolved.
+      if (op.GetMass() == defaultMass
+      or (IsCompileTimeOperand(lhs, true) and IsCompileTimeOperand(parsed_arguments, true))) {
+         Flow::Inner::JoinConjunctOperands(lhs, parsed_arguments, disjunct);
+         return progress;
+      }
    }
 
    // Populate the verb with the collected context & arguments          

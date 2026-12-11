@@ -274,6 +274,12 @@ Many Temporal::PushInner(Many scope) {
    return Abandon(sideffects);
 }
 
+Many Temporal::BindPast(Many const& scope, Many const& past) {
+   MissingFuture context;
+   context.mContent = past;
+   return context.Link(Compile(scope), context);
+}
+
 /// Compiles a scope into an intermediate form, used by the flow              
 ///   @attention assumes argument is a valid scope                            
 ///   @param scope the scope to compile                                       

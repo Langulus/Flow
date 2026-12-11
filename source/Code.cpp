@@ -840,6 +840,25 @@ size_t OperatorParser::ParseContent(
    return progress;
 }
 
+static bool NeedsRuntimeConstruction(Many const& operand) {
+   if (operand.IsMissing() or operand.Is<Verb>())
+      return true;
+
+   bool deferred = false;
+   const auto check = [&](Many const& child) {
+      deferred = NeedsRuntimeConstruction(child);
+      return not deferred;
+   };
+   if (operand.IsDeep())
+      operand.ForEach([&](Many const& child) { return check(child); });
+   else
+      operand.ForEach(
+         [&](Tag const& tag) { return check(tag.GetData()); },
+         [&](Recipe const& recipe) { return check(recipe.GetDescriptor()); }
+      );
+   return deferred;
+}
+
 /// Insert content to lhs, instantiating it if we have to                     
 /// Content is always inserted to the last element in LHS, if multiple        
 /// elements are present. If last element is a meta definition, the           
@@ -879,6 +898,12 @@ void OperatorParser::InsertContent(Many& rhs, Many& lhs) {
          LglsVerbose(Flow, "Instantiated tag: ", Logger::Cyan, lhs);
       }
       else if (not meta.GetProducer()) {
+         if (NeedsRuntimeConstruction(rhs)) {
+            lhs.EraseAt(Index::Last);
+            lhs.Compose(Verbs::Create {}.In(Recipe::Of(meta, Absorb, Move(rhs))));
+            return;
+         }
+
          Any constExpr;
          constExpr.SetType(meta);
 

@@ -19,6 +19,7 @@
 #include <Langulus/Verbs/Conjunct.hpp>
 #include <Langulus/Verbs/Interpret.hpp>
 #include <Langulus/Verbs/Create.hpp>
+#include <Langulus/Verbs/Select.hpp>
 
 #include <Langulus/Annies/Functional/ForEach.hpp>
 #include <Langulus/Annies/Functional/Compare.hpp>
@@ -659,6 +660,40 @@ bool Flow::IntegrateVerb(Many const& environment, Verb& verb, const bool silent)
    return resolver ? resolver(dense.data) : dense;
 }*/
 
+static bool SelectContiguousComponent(RTTI::Block const& context, Verb& verb) {
+   const auto rhs = verb.GetRHS();
+   if (not context.data or context.type.IsSparse() or verb.GetMass() < 0 or rhs.GetCount() != 1
+   or not rhs.Is<TMeta>() or rhs.IsSparse())
+      return false;
+
+   const auto tag = rhs.As<TMeta>();
+   if (not tag)
+      return false;
+
+   const auto& members = context.type.GetMembers();
+   for (size_t i = 0; i < members.size(); ++i) {
+      const auto& member = members[i];
+      if (not member.contiguousGroup or member.extent != 1)
+         return false;
+      if (not member.tags.contains(tag.GetDefinition()))
+         continue;
+
+      const DMeta element {member.contiguousType()};
+      if (not DMeta {member.type()}.IsSame(element)
+      or not context.type.CastsTo(element, members.size(), true))
+         return false;
+
+      // Use the proven component layout, not a member callback that may
+      // expect a base-subobject address.
+      const Many value {Absorb, RTTI::Block {
+         static_cast<unsigned char*>(context.data) + i * element.GetSize(), element, 1
+      }};
+      verb << Many {Clone(value)};
+      return verb.IsDone();
+   }
+   return false;
+}
+
 /// LOCAL (not upstream): body of ExecuteVerb for a context with exactly one
 /// flat element. Split out so that DispatchVerb can reuse it per element.
 static bool ExecuteVerbFlat(Verb& verb, const bool silent) {
@@ -685,7 +720,7 @@ static bool ExecuteVerbFlat(Verb& verb, const bool silent) {
          return false;
       }
    }
-   else {
+   else if (not verb.IsVerb<Verbs::Select>() or not SelectContiguousComponent(resolvedLHS, verb)) {
       if (not silent) {
          Logger::Error("No ability to ", Logger::PushYellow, 
             verb.GetVerb().GetPositiveName(), Logger::Pop,

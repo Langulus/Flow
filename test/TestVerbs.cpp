@@ -64,8 +64,54 @@ SCENARIO("Text capsulation in verbs") {
    static_assert(CT::Convertible<Thing, Text>,
       "Thing must be convertible to Text");*/
 
-   GIVEN("A templated utf8 text container") {
+   GIVEN("A templated utf8 text container containing literal") {
       Text text = "tests";
+
+      WHEN("Wrapped inside a verb's output") {
+         Verb wrapper = Verbs::Do().SetOutput(&text);
+         Verb wrapper2 = wrapper;
+         REQUIRE(text.GetUses() == 0);
+         REQUIRE(text == "tests");
+
+         wrapper.Reset();
+         wrapper2.Reset();
+         REQUIRE(text.GetUses() == 0);
+         REQUIRE(text == "tests");
+      }
+
+      WHEN("Wrapped inside a verb's argument") {
+         Verbs::Do wrapper {&text};
+         REQUIRE(text.GetUses() == 0);
+         REQUIRE(text == "tests");
+
+         wrapper.Reset();
+         REQUIRE(text.GetUses() == 0);
+         REQUIRE(text == "tests");
+      }
+
+      WHEN("Wrapped inside a verb's source") {
+         Verb wrapper = Verbs::Do().In(&text);
+         REQUIRE(text.GetUses() == 0);
+         REQUIRE(text == "tests");
+
+         wrapper.Reset();
+         REQUIRE(text.GetUses() == 0);
+         REQUIRE(text == "tests");
+      }
+
+      WHEN("Wrapped everywhere inside a verb") {
+         Verb wrapper = Verbs::Do(&text).In(&text).SetOutput(&text);
+         REQUIRE(text.GetUses() == 0);
+         REQUIRE(text == "tests");
+
+         wrapper.Reset();
+         REQUIRE(text.GetUses() == 0);
+         REQUIRE(text == "tests");
+      }
+   }
+
+   GIVEN("A templated utf8 text container") {
+      Text text = Clone {"tests"};
 
       WHEN("Wrapped inside a verb's output") {
          Verb wrapper = Verbs::Do().SetOutput(&text);

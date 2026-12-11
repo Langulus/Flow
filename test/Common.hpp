@@ -35,6 +35,7 @@ struct Thing : Downcastable, Referenced {
 
    using CTTI_Members = Members<&Thing::mMember>;
 };
+static_assert(CT::Downcastable<Thing>);
 
 /// A mockup of more concrete Langulus::Thing, for testing purposes           
 struct Thing2 : Thing {
@@ -48,6 +49,7 @@ struct Thing2 : Thing {
 
    using CTTI_Members = Members<&Thing2::mMember>;
 };
+static_assert(CT::Downcastable<Thing2>);
 
 /// A mockup of a universe component, for testing purposes                    
 struct Universe : Downcastable {
@@ -56,6 +58,7 @@ struct Universe : Downcastable {
    
    Universe() : Downcastable {this} {}
 };
+static_assert(CT::Downcastable<Universe>);
 
 /// A mockup of a window component, for testing purposes                      
 struct Window : Downcastable {
@@ -64,6 +67,7 @@ struct Window : Downcastable {
 
    Window() : Downcastable {this} {}
 };
+static_assert(CT::Downcastable<Window>);
 
 /// A mockup of a user component, for testing purposes                        
 struct User : Downcastable {
@@ -72,6 +76,7 @@ struct User : Downcastable {
 
    User() : Downcastable {this} {}
 };
+static_assert(CT::Downcastable<User>);
 
 /// A mockup of a session component, for testing purposes                     
 struct Session : Downcastable {
@@ -80,6 +85,7 @@ struct Session : Downcastable {
 
    Session() : Downcastable {this} {}
 };
+static_assert(CT::Downcastable<Session>);
 
 /// A mockup of a fraction                                                    
 /*struct Fraction : Downcastable {

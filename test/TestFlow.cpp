@@ -397,8 +397,8 @@ SCENARIO("Parsing scripts with corner cases") {
       }
    }
 
-   GIVEN("The script: Create!-1(Verb(?, ??))") {
-      const Code code = "Create!-1(Verb(?, ??))";
+   GIVEN("The script: create!-1(Verb(?, ??))") {
+      const Code code = "create!-1(Verb(?, ??))";
       Many const required = Verbs::Create {
          Piecewise, Verb {Many::Past(), Many::Future()}
       }.SetPrecedence(-1);
@@ -437,8 +437,8 @@ SCENARIO("Parsing scripts with corner cases") {
       }
    }
 
-   GIVEN("The script: .Context = .Verb.??") {
-      const Code code = ".Context = .Verb.??";
+   GIVEN("The script: .context = .Verb.??") {
+      const Code code = ".context = .Verb.??";
       Many const package = Verbs::Select {Absorb, Many::Future()}
          .In(Verbs::Select {MetaOf<Verb>()});
       Many const required = Verbs::Associate {Absorb, package}
@@ -487,8 +487,8 @@ SCENARIO("Parsing scripts with corner cases") {
       }
    }
 
-   GIVEN("The script: (number? >< number??) or (? Conjunct!4 ??)") {
-      const Code code = "(number? >< number??) or (? Conjunct!4 ??)";
+   GIVEN("The script: (number? >< number??) or (? conjunct!4 ??)") {
+      const Code code = "(number? >< number??) or (? conjunct!4 ??)";
       Many pastNumber = Many::Past();
       pastNumber << MetaOf<AbstractNumber>();
       Many futrNumber = Many::Future();
@@ -527,8 +527,8 @@ SCENARIO("Parsing scripts with corner cases") {
       }
    }
 
-   GIVEN("The script: Tags::Name") {
-      const Code code = "Tags::Name";
+   GIVEN("The script: name") {
+      const Code code = "name";
       Many const required = MetaOf<Tags::Name>();
 
       WHEN("Parsed") {
@@ -613,11 +613,9 @@ SCENARIO("Parsing scripts with corner cases") {
       }
    }
 
-   GIVEN("The script: ? create Name(Text??)") {
-      const Code code = "? create Name(Text??)";
-      Many missingFutureText = Many::Future();
-      missingFutureText << MetaOf<Text>();
-      Many const required = Verbs::Create {Tags::Name {missingFutureText}}
+   GIVEN("The script: ? create name(Text??)") {
+      const Code code = "? create name(Text??)";
+      Many const required = Verbs::Create {Tags::Name::Future<Text>()}
          .In(Many::Past());
 
       WHEN("Parsed") {
@@ -627,11 +625,9 @@ SCENARIO("Parsing scripts with corner cases") {
       }
    }
 
-   GIVEN("The script: ? create @ 1 ! 2 ^ 3 * 5 Name(Text??)") {
-      const Code code = "? create @ 1 ! 2 ^ 3 * 5 Name(Text??)";
-      Many missingFutureText = Many::Future();
-      missingFutureText << MetaOf<Text>();
-      Many const required = Verbs::Create {Tags::Name {missingFutureText}}
+   GIVEN("The script: ? create @ 1 ! 2 ^ 3 * 5 name(Text??)") {
+      const Code code = "? create @ 1 ! 2 ^ 3 * 5 name(Text??)";
+      Many const required = Verbs::Create {Tags::Name::Future<Text>()}
          .In(Many::Past())
          .SetTime(1_real)
          .SetPrecedence(2_real)
@@ -645,11 +641,9 @@ SCENARIO("Parsing scripts with corner cases") {
       }
    }
 
-   GIVEN("The script: ? create @ 1.66 ! 2.11 ^ 3.22 * 5.33 Name(Text??)") {
-      const Code code = "? create @ 1.66 ! 2.11 ^ 3.22 * 5.33 Name(Text??)";
-      Many missingFutureText = Many::Future();
-      missingFutureText << MetaOf<Text>();
-      Many const required = Verbs::Create {Tags::Name {missingFutureText}}
+   GIVEN("The script: ? create @ 1.66 ! 2.11 ^ 3.22 * 5.33 name(Text??)") {
+      const Code code = "? create @ 1.66 ! 2.11 ^ 3.22 * 5.33 name(Text??)";
+      Many const required = Verbs::Create {Tags::Name::Future<Text>()}
          .In(Many::Past())
          .SetTime(1.66_real)
          .SetPrecedence(2.11_real)
@@ -663,11 +657,9 @@ SCENARIO("Parsing scripts with corner cases") {
       }
    }
 
-   GIVEN("The script: ? create@0.2!0.1^0.3*0.4 Name(Text??)") {
-      const Code code = "? create@0.2!0.1^0.3*0.4 Name(Text??)";
-      Many missingFutureText = Many::Future();
-      missingFutureText << MetaOf<Text>();
-      Many const required = Verbs::Create {Tags::Name {missingFutureText}}
+   GIVEN("The script: ? create@0.2!0.1^0.3*0.4 name(Text??)") {
+      const Code code = "? create@0.2!0.1^0.3*0.4 name(Text??)";
+      Many const required = Verbs::Create {Tags::Name::Future<Text>()}
          .In(Many::Past())
          .SetTime(0.2_real)
          .SetPrecedence(0.1_real)
@@ -681,11 +673,9 @@ SCENARIO("Parsing scripts with corner cases") {
       }
    }
 
-   GIVEN("The script: ? create@1!2^3*4 Name(Text??)") {
-      const Code code = "? create@1!2^3*4 Name(Text??)";
-      Many missingFutureText = Many::Future();
-      missingFutureText << MetaOf<Text>();
-      Many const required = Verbs::Create {Tags::Name {missingFutureText}}
+   GIVEN("The script: ? create@1!2^3*4 name(Text??)") {
+      const Code code = "? create@1!2^3*4 name(Text??)";
+      Many const required = Verbs::Create {Tags::Name::Future<Text>()}
          .In(Many::Past())
          .SetTime(1_real)
          .SetPrecedence(2_real)
@@ -699,11 +689,9 @@ SCENARIO("Parsing scripts with corner cases") {
       }
    }
 
-   GIVEN("The script: ? create@1.66!2.22^0.04*0.05 Name(Text??)") {
-      const Code code = "? create@1.66!2.22^0.04*0.05 Name(Text??)";
-      Many missingFutureText = Many::Future();
-      missingFutureText << MetaOf<Text>();
-      Many const required = Verbs::Create {Tags::Name {missingFutureText}}
+   GIVEN("The script: ? create@1.66!2.22^0.04*0.05 name(Text??)") {
+      const Code code = "? create@1.66!2.22^0.04*0.05 name(Text??)";
+      Many const required = Verbs::Create {Tags::Name::Future<Text>()}
          .In(Many::Past())
          .SetTime(1.66_real)
          .SetPrecedence(2.22_real)
@@ -717,11 +705,9 @@ SCENARIO("Parsing scripts with corner cases") {
       }
    }
 
-   GIVEN("The script: ? create@0.2!0.3^0.4*0.5 Name(Text??)") {
-      const Code code = "? create@0.2!0.3^0.4*0.5 Name(Text??)";
-      Many missingFutureText = Many::Future();
-      missingFutureText << MetaOf<Text>();
-      Many const required = Verbs::Create {Tags::Name {missingFutureText}}
+   GIVEN("The script: ? create@0.2!0.3^0.4*0.5 name(Text??)") {
+      const Code code = "? create@0.2!0.3^0.4*0.5 name(Text??)";
+      Many const required = Verbs::Create {Tags::Name::Future<Text>()}
          .In(Many::Past())
          .SetTime(0.2_real)
          .SetPrecedence(0.3_real)
@@ -735,11 +721,9 @@ SCENARIO("Parsing scripts with corner cases") {
       }
    }
 
-   GIVEN("The script: ? create@-0.2!-0.3^-0.4*-0.5 Name(Text??)") {
-      const Code code = "? create@-0.2!-0.3^-0.4*-0.5 Name(Text??)";
-      Many missingFutureText = Many::Future();
-      missingFutureText << MetaOf<Text>();
-      Many const required = Verbs::Create {Tags::Name {missingFutureText}}
+   GIVEN("The script: ? create@-0.2!-0.3^-0.4*-0.5 name(Text??)") {
+      const Code code = "? create@-0.2!-0.3^-0.4*-0.5 name(Text??)";
+      Many const required = Verbs::Create {Tags::Name::Future<Text>()}
          .In(Many::Past())
          .SetTime(-0.2_real)
          .SetPrecedence(-0.3_real)
@@ -753,9 +737,9 @@ SCENARIO("Parsing scripts with corner cases") {
       }
    }
 
-   GIVEN("The script: Input(`test`, 6, true)") {
-      const Code code = "Input(`test`, 6, true)";
-      Many const required = Tags::Input {"test", 6_real, true};
+   GIVEN("The script: Input(`test`, 6, yes)") {
+      const Code code = "Input(`test`, 6, yes)";
+      Many const required = Tags::Input {"test"_txt, 6_real, true};
 
       WHEN("Parsed") {
          const auto parsed = code.Parse();

@@ -96,7 +96,7 @@ namespace Langulus::Flow::Inner
       // This is where deep containers get nested before executing
       // any verbs. The verb's argument will get eventually run in
       // a context that cares about it.
-      auto resolver = lhs.GetType().GetOrigin().GetResolver();
+      auto resolver = lhs.GetType().GetResolver();
       if (not resolver) {
          // No resolver is available, which means no dynamic_casts,
          // so all types are just as they appear, and we can check
@@ -653,11 +653,11 @@ bool Flow::IntegrateVerb(Many const& environment, Verb& verb, const bool silent)
 /// LOCAL (not upstream): RTTI::Block::GetResolved asks the *sparse* type for
 /// its resolver, but the resolver is only reflected on the dense type, so
 /// abstract pointers (e.g. Module*) never resolve. Resolve on the dense type.
-static RTTI::Block ResolveDense(RTTI::Block block) {
+/*static RTTI::Block ResolveDense(RTTI::Block block) {
    auto dense = block.GetDense();
    const auto resolver = dense.type.GetResolver();
    return resolver ? resolver(dense.data) : dense;
-}
+}*/
 
 /// LOCAL (not upstream): body of ExecuteVerb for a context with exactly one
 /// flat element. Split out so that DispatchVerb can reuse it per element.
@@ -672,9 +672,9 @@ static bool ExecuteVerbFlat(Verb& verb, const bool silent) {
    // Execute the verb for the context's content.                       
    // LOCAL (not upstream): resolve abstract pointers (e.g. Module*) to the
    // concrete type, otherwise abilities are searched on the abstract base.
-   const auto resolvedLHS = ResolveDense(verb.GetLHS().GetResolved());
-   const auto LHST = resolvedLHS.type.GetOrigin();
-   auto& abilities = LHST.GetVerbs();
+   const auto resolvedLHS = verb.GetLHS().GetResolved();
+   //const auto LHST = resolvedLHS.type.GetOrigin();
+   auto& abilities = resolvedLHS.type.GetVerbs();
    auto found_verb = abilities.find(verb.GetVerb().GetDefinition());
    if (found_verb != abilities.end() and found_verb->second.binary) {
       if (not found_verb->second.binary(resolvedLHS.data, verb)) {
@@ -689,7 +689,7 @@ static bool ExecuteVerbFlat(Verb& verb, const bool silent) {
       if (not silent) {
          Logger::Error("No ability to ", Logger::PushYellow, 
             verb.GetVerb().GetPositiveName(), Logger::Pop,
-            " found for ", Logger::PushYellow, LHST
+            " found for ", Logger::PushYellow, resolvedLHS.type
          );
       }
       return false;

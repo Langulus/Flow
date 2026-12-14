@@ -52,6 +52,8 @@ namespace Langulus::Flow
 namespace Langulus::Flow::Inner
 {
    LANGULUS_API(FLOW)
+   bool DispatchIntegratedVerb(Verb&, bool silent);
+   LANGULUS_API(FLOW)
    bool DefaultDoMany(Annies::Many const&, Verbs::Do&);
    LANGULUS_API(FLOW)
    bool DefaultDoTag(Annies::Tag const&, Verbs::Do&);
@@ -74,22 +76,9 @@ namespace Langulus::CTTI
       static bool Default(Annies::Many const& lhs, Verbs::Do& verb) {
          return Flow::Inner::DefaultDoMany(lhs, verb);
       }
-
-      /// Unary dispatcher                                                    
-      /*static bool Default(Verbs::Do& verb) {
-         if (verb.GetCount() != 1 or not verb.Is<Verb>() or not verb.GetLHS().IsEmpty()) {
-            // No a unary verb                                          
-            return false;
-         }
-
-         // Use
-         auto& argument = verb.As<Verb>();
-         return Default(argument.GetRHS(), argument.Fork());
-      }*/
    };
    
    static_assert(CT::AbleBinary<Annies::Many, Verbs::Do>);
-   //static_assert(CT::AbleUnary<Annies::Many, Verbs::Do>);
 
    /// Execute a flow inside a tag, and preserve that tag. Example:           
    ///         tag(1 or 2) add 1 --> tag({1 add 1} or {2 add 1})              
@@ -113,30 +102,27 @@ namespace Langulus::Annies
    ///   @attention running a verb from here assumes that it has been already 
    ///      integrated. There is no environmental information in order to     
    ///      link missing symbols.                                             
+   ///   @param silent suppress diagnostics from prefix dispatch
    template<class V>
-   bool TVerb<V>::Run() {
+   bool TVerb<V>::Run(const bool silent) {
       if (IsDone()) 
          return true;
          
       if (not mContext) {
-         if (this->IsEmpty())
-            return false;  // Nothing and nowhere to execute            
-
-         // Context is empty and doesn't have any relevant states,      
-         // and execution happens only in unary mode by using           
-         // verb argument as the context. This sometimes happens with   
-         // unary operators, like -5. Since 5 is a number, unary        
-         // subtraction on numbers will be sought and executed.         
-         // Another example is selecting global objects, like the       
-         // logger, by using `.logger`.                                 
-         auto unary = Fork();
-         unary.mContext = GetRHS();
-         if (unary.Run()) {
-            mOutput = Abandon(unary.mOutput);
-            Done(unary.GetSuccesses());
-            return true;
+         if (this->IsEmpty() or IsMissing()) {
+            if (not silent)
+               Logger::Error("Verb requires a resolved operand: ", *this);
+            return false;
          }
-         return false;
+
+         // Keep the original operands intact. The binary ability sees the
+         // argument as its context and an empty RHS.
+         auto contextual = Verb::From(*this).In(GetRHS());
+         if (not Flow::Inner::DispatchIntegratedVerb(contextual, silent))
+            return false;
+         mOutput = Abandon(contextual.GetOutput());
+         Done(contextual.IsDone() ? contextual.GetSuccesses() : 1);
+         return true;
       }
 
       // Dispatcher for Many should always exist                        
@@ -155,26 +141,4 @@ namespace Langulus::Annies
       return succeeded;
    }
 
-   /// Execute the verb in unary mode (ignores context).                      
-   /// The ability is determined by the contents of the argument instead.     
-   /// Useful for instantiating constants, unary operations, etc.             
-   /// Implemented in Langulus::Flow, as it requires some prime verbs         
-   /// being defined, such as Verbs::Do.                                      
-   /*template<class V>
-   bool TVerb<V>::RunUnary() {
-      // Dispatcher for argument type should always exist               
-      using A = decltype(GetRHS());
-      if constexpr (::std::is_same_v<V, Verbs::Do>)
-         return Langulus::InvokeAbilityUnary<A>(reinterpret_cast<Verbs::Do&>(*this));
-      else {
-         if (this->template IsVerb<Verbs::Do>())
-            return Langulus::InvokeAbilityUnary<A>(reinterpret_cast<Verbs::Do&>(*this));
-         else {
-            Verbs::Do temporary(Piecewise, *this);
-            bool result = Langulus::InvokeAbilityUnary<A>(temporary);
-            mOutput = Abandon(temporary.GetOutput());
-            return result;
-         }
-      }
-   }*/
 }

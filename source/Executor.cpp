@@ -730,8 +730,6 @@ static bool ExecuteVerbFlat(Verb& verb, const bool silent) {
       return false;
    }
 
-   //TODO unary
-
    LglsVerbose(Verbose, "Executed (on context's contents): ", Logger::Green, verb,
       " (a.k.a. ", verb.GetVerb().GetPositiveName(), ')');
    return true;
@@ -811,6 +809,10 @@ bool Flow::ExecuteVerb(Many const& environment, Verb& verb, const bool silent) {
       return true;
    }
 
+   return Inner::DispatchIntegratedVerb(verb, silent);
+}
+
+bool Flow::Inner::DispatchIntegratedVerb(Verb& verb, const bool silent) {
    // Container abilities such as conjunction operate on the whole sequence,
    // not on each element followed by a separate copy of the right operand.
    const auto& abilities = MetaDataOf<Many>().GetVerbs();
@@ -818,6 +820,9 @@ bool Flow::ExecuteVerb(Many const& environment, Verb& verb, const bool silent) {
    if (ability != abilities.end() and ability->second.binary
    and ability->second.binary(&verb.GetLHS(), verb))
       return true;
+
+   if (not verb.GetLHS())
+      return verb.Run(silent);
 
    // LOCAL (not upstream): dispatch over non-flat contexts
    if (verb.GetLHS().GetCount() != 1 or verb.GetLHS().IsDeep()) {

@@ -69,7 +69,7 @@ namespace Langulus::Flow
       void Reset();
 
       template<class P>
-      void Create(P*, Verb&);
+      void Create(P*, Verb&, void (*normalize)(Neat&) = nullptr);
 
       template<class P>
       auto Produce(P*, Neat const&) -> T*;

@@ -37,8 +37,7 @@ TEST_CASE("Built-in numbers support multiplication and division") {
    check(1.5, 2.0f, 3.0);
    check(7, 0.5, 0);
 
-   Verbs::Multiply multiple;
-   multiple.SetArgument(Many {2, 3});
+   Verbs::Multiply multiple {2, 3};
    multiple.In(4);
    REQUIRE(Flow::ExecuteVerb({}, multiple, true));
    REQUIRE(multiple.GetOutput() == Many {24});
@@ -71,9 +70,9 @@ TEST_CASE("Do preserves tags while dispatching a flow") {
 TEST_CASE("Parsing verbs with missing operands") {
    CHECK("? conjunct 1"_code.Parse(false) == Many {Verbs::Conjunct {1_real}.In(Many::Past())});
    CHECK("?? conjunct 1"_code.Parse(false) == Many {Verbs::Conjunct {1_real}.In(Many::Future())});
-   CHECK("1 conjunct ?"_code.Parse(false) == Many {Verbs::Conjunct {}.SetArgument(Many::Past()).In(1_real)});
-   CHECK("1 conjunct ??"_code.Parse(false) == Many {Verbs::Conjunct {}.SetArgument(Many::Future()).In(1_real)});
-   CHECK("? conjunct ??"_code.Parse(false) == Many {Verbs::Conjunct {}.SetArgument(Many::Future()).In(Many::Past())});
+   CHECK("1 conjunct ?"_code.Parse(false) == Many {Verbs::Conjunct {Absorb, Many::Past()}.In(1_real)});
+   CHECK("1 conjunct ??"_code.Parse(false) == Many {Verbs::Conjunct {Absorb, Many::Future()}.In(1_real)});
+   CHECK("? conjunct ??"_code.Parse(false) == Many {Verbs::Conjunct {Absorb, Many::Future()}.In(Many::Past())});
    CHECK("1 conjunct 2"_code.Parse() == Many {1_real, 2_real});
 }
 
@@ -150,7 +149,7 @@ TEST_CASE("Conjunction preserves missing operands when optimized") {
 
 TEST_CASE("Missing operands remain unresolved when an operation cannot handle them") {
    CHECK("? * 3"_code.Parse() == Many {Verbs::Multiply {3_real}.In(Many::Past())});
-   CHECK("3 * ??"_code.Parse() == Many {Verbs::Multiply {}.SetArgument(Many::Future()).In(3_real)});
+   CHECK("3 * ??"_code.Parse() == Many {Verbs::Multiply {Absorb, Many::Future()}.In(3_real)});
    const auto deferred = "? conjunct!4 ??"_code.Parse();
    REQUIRE(deferred.Is<Verb>());
    CHECK(deferred.As<Verb>().GetPrecedence() == 4);
@@ -166,8 +165,8 @@ TEST_CASE("Missing operands remain unresolved when an operation cannot handle th
    Verbs::Multiply multiply {4_real};
    multiply.In(past);
    REQUIRE_FALSE(Flow::ExecuteVerb({}, multiply, true));
-   Verbs::Multiply missingFactor;
-   missingFactor.SetArgument(past).In(4_real);
+   Verbs::Multiply missingFactor {Absorb, past};
+   missingFactor.In(4_real);
    REQUIRE_FALSE(Flow::ExecuteVerb({}, missingFactor, true));
 }
 
@@ -181,8 +180,8 @@ TEST_CASE("Conjunction appends once to an ordered list") {
 
 TEST_CASE("Conjunction executes with missing operands in AND and OR scopes") {
    for (bool isOr : {false, true}) {
-      Verbs::Conjunct verb;
-      verb.SetArgument(Many::Future()).In(Many::Past());
+      Verbs::Conjunct verb {Absorb, Many::Future()};
+      verb.In(Many::Past());
       Many scope {Piecewise, verb};
       if (isOr)
          scope.EnableOr();
@@ -494,11 +493,11 @@ SCENARIO("Parsing scripts with corner cases") {
       Many futrNumber = Many::Future();
       futrNumber << MetaOf<AbstractNumber>();
 
-      Verbs::Catenate catenate;
-      catenate.SetArgument(futrNumber).In(pastNumber);
+      Verbs::Catenate catenate {Absorb, futrNumber};
+      catenate.In(pastNumber);
 
-      Verbs::Conjunct conjunct;
-      conjunct.SetArgument(Many::Future()).In(Many::Past());
+      Verbs::Conjunct conjunct {Absorb, Many::Future()};
+      conjunct.In(Many::Past());
       conjunct.SetPrecedence(4);
 
       Many required {catenate, conjunct};
@@ -556,14 +555,14 @@ SCENARIO("Parsing scripts with corner cases") {
       Many sessionOrUser {MetaOf<Session>(), MetaOf<User>()};
       sessionOrUser.EnableOr();
 
-      Verbs::Associate first;
-      first.SetArgument(Many::Future()).In(Many::Past());
+      Verbs::Associate first {Absorb, Many::Future()};
+      first.In(Many::Past());
 
       Verbs::Select second {Recipe::For<Thing>(Absorb, sessionOrUser)};
       second.In(Many::Past());
 
-      Verbs::Select third;
-      third.SetArgument(Many::Future()).In(Many::Past());
+      Verbs::Select third {Absorb, Many::Future()};
+      third.In(Many::Past());
 
       Many required {first, second, third};
       required.EnableOr();

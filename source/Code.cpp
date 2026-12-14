@@ -1278,7 +1278,7 @@ size_t OperatorParser::ParseReflected(
             // Integration marks nested verbs done, even if this speculative
             // compile-time execution later fails.
             auto integrated = Verb {Clone(op)};
-            if (Flow::IntegrateVerb({}, integrated, true) and integrated.Run()) {
+            if (Flow::ExecuteVerb({}, integrated, true)) {
                // The verb was executed at compile-time, so directly       
                // substitute LHS with the verb's output                    
                lhs = Move(integrated.GetOutput());

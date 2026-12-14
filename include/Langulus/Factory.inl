@@ -94,8 +94,9 @@ namespace Langulus::Flow
    /// will go to the verb's output container.                                
    ///   @param producer the producer                                         
    ///   @param verb the creation verb                                        
+   ///   @param normalize optional adjustment before descriptor lookup       
    TEMPLATE() template<class P>
-   void FACTORY()::Create(P* producer, Verb& verb) {
+   void FACTORY()::Create(P* producer, Verb& verb, void (*normalize)(Neat&)) {
       constexpr ProducersOf<T> producers;
       static_assert(Expand(producers, []<class...C> {
          return (CT::Related<C, P> or ...);
@@ -106,7 +107,7 @@ namespace Langulus::Flow
 
       const auto requested = MetaDataOf<T>();
       verb.ForEachDeep(
-         [this,&requested,&producer,&verb](Recipe const& recipe) {
+         [this,&requested,&producer,&verb,normalize](Recipe const& recipe) {
             // For each compatible recipe...                            
             if (not requested.CastsTo(recipe.GetTarget()))
                return;
@@ -115,7 +116,10 @@ namespace Langulus::Flow
                ::std::floor(recipe.GetMass() * verb.GetMass())
             );
 
-            CreateOrDestroyInner(producer, verb, count, Neat {recipe.GetDescriptor()});
+            Neat descriptor {recipe.GetDescriptor()};
+            if (normalize)
+               normalize(descriptor);
+            CreateOrDestroyInner(producer, verb, count, descriptor);
          },
          [this,&requested,&producer,&verb](RTTI::DMeta const& type) {
             // For each compatible type...                              

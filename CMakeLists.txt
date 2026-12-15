@@ -21,25 +21,10 @@ file(GLOB_RECURSE
 )
 
 # Build and install Flow library												
-add_langulus_library(LangulusFlow
-   SOURCES  $<TARGET_OBJECTS:LangulusLogger>
-            $<TARGET_OBJECTS:LangulusRTTI>
-            $<TARGET_OBJECTS:LangulusFractalloc>
-            $<TARGET_OBJECTS:LangulusPercist>
-            $<TARGET_OBJECTS:LangulusAnnies>
-            ${LANGULUS_FLOW_SOURCES}
-)
-
-target_include_directories(LangulusFlow
-   PUBLIC   include
-)
-
-target_link_libraries(LangulusFlow
-   PUBLIC   LangulusAnnies
-)
-
-target_compile_definitions(LangulusFlow
-   PRIVATE  LANGULUS_EXPORT_ALL
+add_langulus_component(LangulusFlow
+   SOURCES ${LANGULUS_FLOW_SOURCES}
+   INCLUDE_DIRECTORIES include
+   COMPONENTS LangulusAnnies
 )
 
 if(LANGULUS_OPTION_TESTING)

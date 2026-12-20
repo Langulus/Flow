@@ -42,9 +42,9 @@ namespace Langulus::Flow
       Many mFalseContent;
 
       /// Construct an entangled branch                                       
-      ///   @param done - a reference to the shared completion flag           
-      ///   @param ontrue - true path branch contents                         
-      ///   @param onfalse - false path branch contents                       
+      ///   @param done a reference to the shared completion flag             
+      ///   @param ontrue true path branch contents                           
+      ///   @param onfalse false path branch contents                         
       Entangled(Entanglement* done, Many&& ontrue, Many&& onfalse)
          : mDone           {done}
          , mTrueContent    {LglsFwd(ontrue)}

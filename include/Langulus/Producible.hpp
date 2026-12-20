@@ -7,7 +7,6 @@
 ///                                                                           
 #pragma once
 #include <Langulus/Neat.hpp>
-//#include <Langulus/TRef.hpp>
 
 
 namespace Langulus::Flow
@@ -53,10 +52,7 @@ namespace Langulus::Flow
                                                  "and can't be copied to another");
 
                                                  //TODO make make these protected?
-      /// Move a produced item                                                
-      ///   @param other the item to move                                     
       ProducedFrom(ProducedFrom&& other) = delete;
-         //: ProducedFrom {Move(other)} {}
 
       /// Construct a produced item                                           
       ///   @param producer the item's producer                               
@@ -64,13 +60,6 @@ namespace Langulus::Flow
       ProducedFrom(T const* producer = nullptr, Neat const& descriptor = {})
          : mDescriptor {descriptor}
          , mProducer   {producer} {}
-
-      /// Generic construction                                                
-      ///   @param other intent and element to initialize with                
-      ///   @attention mProducer intentionally not overwritten                
-      /*template<template<class> class S>
-      ProducedFrom(S<ProducedFrom>&& other) requires CT::Intent<S<ProducedFrom>>
-         : mDescriptor {NestIntentOf(other, const_cast<Neat&>(other->mDescriptor))} {}*/
 
       /// Get the normalized descriptor of the produced item                  
       constexpr auto GetDescriptor() const noexcept -> Neat const& {

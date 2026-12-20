@@ -183,8 +183,10 @@ void MissingPast::FillPast(Many const& content) {
             return;
          }
       }
+      
       if (content.Is<Verb>())
-         return;  // A prior instruction is not an environment value.
+         return;  // A prior instruction is not an environment value.   
+
       Verbs::Interpret interpret {Absorb, mFilter};
       interpret.DisablePast();
       auto& output = interpret.GetOutput();

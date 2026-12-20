@@ -14,7 +14,6 @@ namespace Langulus
 {
    ///                                                                        
    /// Manages the framerate by measuring delta-time and sleeping             
-   ///                                                                        
    template<int FRAMES_PER_SECOND = 60>
    struct Framerate {
       static constexpr int FramesPerSecond = FRAMES_PER_SECOND;

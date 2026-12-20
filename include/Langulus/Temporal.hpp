@@ -110,7 +110,7 @@ namespace Langulus::Flow
       LANGULUS_API(FLOW) bool Update(Time, Many&);
       LANGULUS_API(FLOW) void Dump() const;
 
-      /// Resolve past placeholders into a fresh scope without scheduling it.
+      /// Resolve past placeholders into a fresh scope without scheduling it  
       LANGULUS_API(FLOW) static Many BindPast(Many const& scope, Many const& past);
 
    protected:

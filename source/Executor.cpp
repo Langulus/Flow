@@ -29,16 +29,6 @@
 #define LglsVerboseEnabled 1
 #include <Langulus/Logger/ToggleVerbose.hpp>
 
-/*#if 0
-   #define VERBOSE(...)      Logger::Verbose(__VA_ARGS__)
-   #define VERBOSE_TAB(...)  const auto tab = Logger::VerboseTab(__VA_ARGS__)
-#else
-   #define VERBOSE(...)      LANGULUS(NOOP)
-   #define VERBOSE_TAB(...)  LANGULUS(NOOP)
-#endif
-
-#define FLOW_ERRORS(...)  Logger::Error(__VA_ARGS__)*/
-
 using namespace Langulus;
 
 namespace Langulus::Flow::Inner
@@ -60,16 +50,16 @@ namespace Langulus::Flow::Inner
       auto created = Annies::Many::Typed(recipe.GetTarget());
       const auto arguments = Annies::Neat {recipe.GetDescriptor()};
       if (arguments) {
-         // Describe-construct
+         // Describe-construct                                          
          for (size_t i = 0; i < count; ++i)
             created.Insert(Describe(arguments));
       }
       else {
-         // Default-construct
+         // Default-construct                                           
          created.InsertDefault(count);
       }
 
-      // Commit and satisfy even if nothing was inserted
+      // Commit and satisfy even if nothing was inserted                
       verb << Abandon(created);
       return true;
    }
@@ -246,25 +236,8 @@ bool ExecuteAND(
                else
                   LglsError("Recipe AND failure: ", flow);
             }
-
-            /*auto solved = Recipe::From(recipe, Absorb, Abandon(local));
-
-            // We can attempt an implicit Verbs::Create to make         
-            // the data at compile-time. Allowed only if no producer    
-            // was specified and if recipe is not flow-dependent.    
-            if (not recipe.GetTarget().GetProducer()) {
-               Verbs::Create creator {&solved};
-               if (creator.Run()) {
-                  output.Compose(Abandon(creator.GetOutput()));
-                  return;
-               }
-            }*/ //TODO hmm, good question? i think this shouldn't be 
-                //TODO attempted automatically, instead required only when
-                //TODO calling create explicitly - then the Create is propagated to all
-                //TODO inner recipes
             
             // Otherwise just propagate                                 
-            //output.Compose(Abandon(solved));
             output.Compose(Recipe::From(recipe, Absorb, Abandon(local)));
          },
          [&](Neat const& neat) {
@@ -370,7 +343,7 @@ bool ExecuteOR(
 
    if (flow.IsDeep()) {
       executed = flow.ForEach([&](Many const& block) {
-         // Nest if deep                                             
+         // Nest if deep                                                
          Many local;
          if (Flow::Execute(block, environment, local, integrate, localSkipVerbs, silent)) {
             executed = true;
@@ -381,9 +354,9 @@ bool ExecuteOR(
    else {
       executed = flow.ForEach(
          [&](Tag const& tag) {
-            // Nest if tags, but retain each tag                 
+            // Nest if tags, but retain each tag                        
             if (tag.IsMissing()) {
-               // Never touch missing stuff, only propagate it       
+               // Never touch missing stuff, only propagate it          
                output.Compose(tag);
                return;
             }
@@ -396,15 +369,15 @@ bool ExecuteOR(
             }
          },
          [&](Recipe const& recipe) {
-            // Nest if recipes, but retain each recipe         
+            // Nest if recipes, but retain each recipe                  
             Many local;
             if (Flow::Execute(recipe.GetDescriptor(), environment, local, integrate, skipVerbs, silent)) {
                executed = true;
                auto solved = Recipe::From(recipe, Absorb, Abandon(local));
 
-               // We can attempt an implicit Verbs::Create to make   
-               // the data at compile-time. Allowed only if no       
-               // producer was specified.                            
+               // We can attempt an implicit Verbs::Create to make      
+               // the data at compile-time. Allowed only if no          
+               // producer was specified.                               
                if (not recipe.GetTarget().GetProducer() /*and not recipe.GetCharge().IsFlowDependent()*/) {
                   Verbs::Create creator {&solved};
                   if (creator.Run()) {
@@ -413,24 +386,24 @@ bool ExecuteOR(
                   }
                }
             
-               // Otherwise just propagate                           
+               // Otherwise just propagate                              
                output.Compose(Abandon(solved));
             }
          },
          [&](Neat const& neat) {
             (void)neat;
 
-            // Make a shallow copy of the neat, and strip all        
-            // verbs from it. Some of them might get reinserted, if  
-            // missing, but generally they will be substituted with  
-            // the corresponding results                             
+            // Make a shallow copy of the neat, and strip all           
+            // verbs from it. Some of them might get reinserted, if     
+            // missing, but generally they will be substituted with     
+            // the corresponding results                                
             /*Neat local = neat;
             local.template RemoveData<Verb>();
 
             local.ForEach(
                [&](Verb const& constVerb) noexcept {
                   if (constVerb.IsMissing()) {
-                     // Never touch missing stuff, only propagate it 
+                     // Never touch missing stuff, only propagate it    
                      local << constVerb;
                      return;
                   }
@@ -517,7 +490,8 @@ bool Flow::Execute(
    auto results = Many::CopyStates(flow);
    if (flow) {
       if (flow.IsSparse() or flow.IsMissing()) {
-         // Forward sparse contents and missing filters without executing them.
+         // Forward sparse contents and missing filters without         
+         // executing them.                                             
          if (integrate) {
             results.Compose(flow);
             LglsVerbose(Verbose, Logger::Green, "AND scope forwarded: {", flow, "}");
@@ -651,15 +625,6 @@ bool Flow::IntegrateVerb(Many const& environment, Verb& verb, const bool silent)
 ///   @param silent whether or not to silence logging, in case we're          
 ///      executing at compile-time, for example                               
 ///   @return true of no errors occured                                       
-/// LOCAL (not upstream): RTTI::Block::GetResolved asks the *sparse* type for
-/// its resolver, but the resolver is only reflected on the dense type, so
-/// abstract pointers (e.g. Module*) never resolve. Resolve on the dense type.
-/*static RTTI::Block ResolveDense(RTTI::Block block) {
-   auto dense = block.GetDense();
-   const auto resolver = dense.type.GetResolver();
-   return resolver ? resolver(dense.data) : dense;
-}*/
-
 static bool SelectContiguousComponent(RTTI::Block const& context, Verb& verb) {
    const auto rhs = verb.GetRHS();
    if (not context.data or context.type.IsSparse() or verb.GetMass() < 0 or rhs.GetCount() != 1
@@ -684,7 +649,7 @@ static bool SelectContiguousComponent(RTTI::Block const& context, Verb& verb) {
          return false;
 
       // Use the proven component layout, not a member callback that may
-      // expect a base-subobject address.
+      // expect a base-subobject address.                               
       const Many value {Absorb, RTTI::Block {
          static_cast<unsigned char*>(context.data) + i * element.GetSize(), element, 1
       }};
@@ -694,8 +659,8 @@ static bool SelectContiguousComponent(RTTI::Block const& context, Verb& verb) {
    return false;
 }
 
-/// LOCAL (not upstream): body of ExecuteVerb for a context with exactly one
-/// flat element. Split out so that DispatchVerb can reuse it per element.
+/// LOCAL (not upstream): body of ExecuteVerb for a context with exactly one  
+/// flat element. Split out so that DispatchVerb can reuse it per element.    
 static bool ExecuteVerbFlat(Verb& verb, const bool silent) {
    LglsVerboseSection(Verbose, "Executing verb: ", Logger::Cyan, verb,
       " (a.k.a. ", verb.GetVerb().GetPositiveName(), ')');

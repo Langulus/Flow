@@ -10,8 +10,6 @@
 #include <Langulus/TTag.hpp>
 #include <Langulus/Flow/Export.hpp>
 #include <Langulus/CT/Able.hpp>
-//#include "Langulus/CT/Executable.hpp"
-//#include "Langulus/CT/Deep.hpp"
 
 
 ///                                                                           
@@ -40,7 +38,6 @@ namespace Langulus::Flow
 {
    ///                                                                        
    /// Tools for executing containers as flows                                
-   ///                                                                        
    LANGULUS_API(FLOW)
    bool Execute(Many const&, Many const&, Many& output, bool integration, bool& skipVerbs, bool silent = false);
    LANGULUS_API(FLOW)
@@ -102,7 +99,7 @@ namespace Langulus::Annies
    ///   @attention running a verb from here assumes that it has been already 
    ///      integrated. There is no environmental information in order to     
    ///      link missing symbols.                                             
-   ///   @param silent suppress diagnostics from prefix dispatch
+   ///   @param silent suppress diagnostics from prefix dispatch              
    template<class V>
    bool TVerb<V>::Run(const bool silent) {
       if (IsDone()) 
@@ -115,8 +112,8 @@ namespace Langulus::Annies
             return false;
          }
 
-         // Keep the original operands intact. The binary ability sees the
-         // argument as its context and an empty RHS.
+         // Keep the original operands intact. The binary ability sees  
+         // the argument as its context and an empty RHS.               
          auto contextual = Verb::From(*this).In(GetRHS());
          if (not Flow::Inner::DispatchIntegratedVerb(contextual, silent))
             return false;
@@ -130,8 +127,9 @@ namespace Langulus::Annies
       if (this->template IsVerb<Verbs::Do>())
          succeeded = Langulus::InvokeAbility(mContext, reinterpret_cast<Verbs::Do&>(*this));
       else {
-         // The dispatcher supplies the context, including when it delegates
-         // to a part. An explicit LHS here would override that context.
+         // The dispatcher supplies the context, including when it      
+         // delegates to a part. An explicit LHS here would override    
+         // that context.                                               
          Verbs::Do temporary(Piecewise, Verb::Like(*this));
          succeeded = Langulus::InvokeAbility(mContext, temporary);
          mOutput = Abandon(temporary.GetOutput());

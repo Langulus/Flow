@@ -15,7 +15,7 @@
 /// MARK: Conjunct/Disjunct                                                   
 /// Either combines LHS and RHS as one AND container, or separates them       
 /// as one OR container. Does only shallow copying.                           
-/// Missing operands are kept as independent branches, with their filters.
+/// Missing operands are kept as independent branches, with their filters.    
 LANGULUS_DEFINE_OPERATOR(Conjunct, Disjunct, Serial::And.Token, Serial::Or.Token, 1,
    "Either combines LHS and RHS as one AND container, or separates them "
    "as one OR container (does only shallow copying)",
@@ -41,7 +41,8 @@ namespace Langulus::Flow::Inner
       else
          lhs.Compose(rhs);
 
-      // Absorbing the first operand or deepening may change the outer state.
+      // Absorbing the first operand or deepening may change the outer  
+      // state.                                                         
       if (disjunct)
          lhs.EnableOr();
       else

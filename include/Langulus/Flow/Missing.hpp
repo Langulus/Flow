@@ -22,7 +22,6 @@ namespace Langulus::Flow
    
    ///                                                                        
    ///   A missing point inside a flow                                        
-   ///                                                                        
    struct Missing {
       // A filter for the accepted contents                             
       TMany<DMeta> mFilter;
@@ -61,7 +60,6 @@ namespace Langulus::Flow
 
    ///                                                                        
    ///   A missing past point inside a flow                                   
-   ///                                                                        
    struct MissingPast : Missing {
       using Missing::Missing;
       MissingPast();
@@ -72,7 +70,6 @@ namespace Langulus::Flow
 
    ///                                                                        
    ///   A missing future point inside a flow                                 
-   ///                                                                        
    struct MissingFuture : Missing {
       using Missing::Missing;
       MissingFuture();

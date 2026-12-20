@@ -63,10 +63,6 @@ namespace Langulus::Flow
    ///    order of destruction happens later. Otherwise the World will be     
    ///    destroyed from the last Instance::mProducer handle instead of on    
    ///    World factory destruction.                                          
-   //TODO is this really true though? The world factory should hold the last references. 
-   //TODO maybe this was done to cope with bad consistency?
-   //TODO maybe make a weak pointer variant of TRef and use that as mProducer? just use TOwn?
-   //TODO but then descriptors are deep containers that can reference whatever they want... can't remedy that with weak pointers...
    TEMPLATE()
    void FACTORY()::Teardown() {
       mIndexedByDescriptor.Reset();
@@ -94,7 +90,7 @@ namespace Langulus::Flow
    /// will go to the verb's output container.                                
    ///   @param producer the producer                                         
    ///   @param verb the creation verb                                        
-   ///   @param normalize optional adjustment before descriptor lookup       
+   ///   @param normalize optional adjustment before descriptor lookup        
    TEMPLATE() template<class P>
    void FACTORY()::Create(P* producer, Verb& verb, void (*normalize)(Neat&)) {
       constexpr ProducersOf<T> producers;
@@ -195,25 +191,6 @@ namespace Langulus::Flow
          mIndexedByDescriptor[descriptor] << new_pointer;
       return new_pointer;
    }
-
-   /// Emplace a non-unique element manually with custom constructor          
-   ///   @param arguments... arguments to forwards towards contructor         
-   ///   @return a pointer to the newly created element                       
-   /*TEMPLATE() template<class...ARG>
-   auto FACTORY()::Emplace(ARG&&...arguments) -> T* requires (not IsUnique) {
-      auto result = Base::NewInner(LglsFwd(arguments)...);
-      if (not result)
-         return nullptr;
-
-      const auto hash = result->mData.GetHash();
-      const auto found = mIndexedByDescriptor.FindIt(hash);
-      if (found)
-         found.GetVal() << result;
-      else
-         mIndexedByDescriptor.Insert(hash, result);
-
-      return &result->mData;
-   }*/
 
    /// Destroys an element inside factory                                     
    ///   @param descriptor element to destroy                                 

@@ -186,7 +186,7 @@ bool Temporal::Update(Time dt, Many& sideffects) {
          active.emplace_back(pair.GetKey(), pair.GetVal());
    }
    // Map iteration visits hash buckets. A single tick may cross several
-   // deadlines, and their verbs must execute in timeline order.
+   // deadlines, and their verbs must execute in timeline order.        
    std::ranges::sort(active, {}, &decltype(active)::value_type::first);
    for (auto [at, child] : active) {
       const auto elapsed = uptime - mTimePeriod * at;

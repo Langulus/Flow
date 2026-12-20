@@ -107,14 +107,6 @@ namespace
       }
    }
 
-   /// Check if the Code container begins with special elements, such as      
-   /// special characters or escape sequences, like colors                    
-   ///   @return true if the first symbol is special                          
-   /*bool StartsWithSpecial(Code const& code) noexcept {
-      auto const& letter = code[0];
-      return letter > 0 and letter < 32;
-   }*/
-
    /// Check if the Code container begins with skippable elements, such as    
    /// tabs or spaces, comment blocks, or special character sequences.        
    ///   @return the number of skippable characters                           
@@ -129,16 +121,6 @@ namespace
           or code.StartsWith(Serial::OpenLineComment.Token);
    }
 
-   /// Check if the Code container begins with skippable elements             
-   ///   @return true if the first symbol is a spacer                         
-   /*LANGULUS(INLINED)
-   bool Code::EndsWithSkippable() const noexcept {
-      if (IsEmpty())
-         return false;
-      const auto last = *GetAt(-1);
-      return last > 0 and last <= 32;
-   }*/
-
    /// Check if the Code container begins with a letter or underscore         
    ///   @return true if the first symbol is a letter/underscore              
    bool StartsWithLetter(Code const& code) noexcept {
@@ -148,15 +130,6 @@ namespace
       return IsAlphabetical(*code);
    }
 
-   /// Check if the Code container ends with a letter or underscore           
-   ///   @return true if the last symbol is a letter/underscore               
-   /*bool EndsWithLetter(Code const& code) noexcept {
-      if (code.IsEmpty())
-         return false;
-
-      return IsAlphabetical(code[Index::Last]);
-   }*/
-
    /// Check if the Code container begins with a number                       
    ///   @return true if the first symbol is a number                         
    bool StartsWithDigit(Code const& code) noexcept {
@@ -165,15 +138,6 @@ namespace
 
       return IsNumerical(*code);
    }
-
-   /// Check if the Code container ends with a number                         
-   ///   @return true if the last symbol is a number                          
-   /*bool EndsWithDigit(Code const& code) noexcept {
-      if (code.IsEmpty())
-         return false;
-
-      return IsNumerical(code[Index::Last]);
-   }*/
 
    /// Check if the code container begins with a Serial::Operator             
    ///   @return true if the operator matches                                 
@@ -269,7 +233,7 @@ using namespace Langulus::Flow;
 ///      computable at compile-time.                                          
 ///   @return the parsed flow                                                 
 Many Code::Parse(bool optimize) const {
-   // Make sure that all default tags are registered before parsing   
+   // Make sure that all default tags are registered before parsing     
    (void)MetaTagOf<Tags::Logger>();
    (void)MetaTagOf<Tags::Count>();
    (void)MetaTagOf<Tags::Name>();
@@ -292,13 +256,13 @@ Many Code::Parse(bool optimize) const {
    (void)MetaTagOf<Tags::Time>();
    (void)MetaTagOf<Tags::Precedence>();
 
-   // Make sure that all default types are registered before parsing 
+   // Make sure that all default types are registered before parsing    
    (void)MetaDataOf<Index::At>();
    (void)MetaDataOf<Temporal>();
    (void)MetaDataOf<Time>();
    (void)MetaDataOf<Code>();
 
-   // Make sure that all default constants are registered            
+   // Make sure that all default constants are registered               
    /*(void)MetaOf<Constants::Yes>();
    (void)MetaOf<Constants::No>();
    (void)MetaOf<Constants::True>();
@@ -306,7 +270,7 @@ Many Code::Parse(bool optimize) const {
    (void)MetaOf<Constants::Null>();
    (void)MetaOf<Constants::Nothing>();*/
 
-   // Make sure that all default verbs are registered before parsing 
+   // Make sure that all default verbs are registered before parsing    
    (void)MetaVerbOf<Verbs::Do>();
    (void)MetaVerbOf<Verbs::Select>();
    (void)MetaVerbOf<Verbs::Associate>();
@@ -317,10 +281,8 @@ Many Code::Parse(bool optimize) const {
    (void)MetaVerbOf<Verbs::Compare>();
    (void)MetaVerbOf<Verbs::Equal>();
    (void)MetaVerbOf<Verbs::Lower>();
-   //(void)MetaVerbOf<Verbs::LowerOrEqual>();
    (void)MetaVerbOf<Verbs::Greater>();
    (void)MetaVerbOf<Verbs::Multiply>();
-   //(void)MetaVerbOf<Verbs::GreaterOrEqual>();
 
    // Parse                                                             
    Many output;
@@ -370,14 +332,6 @@ bool Code::IsReserved(Text const& text) {
 
    return false;
 }
-
-/// A keyword must be made of only letters and numbers, namespace operator    
-/// and/or underscores                                                        
-///   @param text the text to check                                           
-///   @return true if text is a valid Code keyword                            
-/*bool IsKeywordSymbol(char a) {
-   return IsNumerical(a) or IsAlphabetical(a) or a == ':';
-}*/
 
 /// A keyword must be made of only letters and numbers, namespace operator    
 /// and/or underscores                                                        
@@ -457,7 +411,7 @@ size_t SkippedParser::Parse(Code const& input) {
       else if (relevant.StartsWith(GetOperatorToken(Serial::Operator::OpenLineComment))) {
          // Skip an entire line comment                                 
          const auto end_marker = GetOperatorToken(Serial::Operator::CloseLineComment);
-         while (progress < input.GetCount() /*- end_marker.size()*/
+         while (progress < input.GetCount()
          and not input.RightOf(progress).StartsWith(end_marker))
             ++progress;
          continue;
@@ -1140,8 +1094,8 @@ size_t OperatorParser::ParseKeyword(
       content << Text {Clone(keyword)};
    }
 
-   // LOCAL (not upstream): a single Many argument is an "ambiguous        
-   // construction" for Recipe - absorb the content explicitly             
+   // LOCAL (not upstream): a single Many argument is an "ambiguous     
+   // construction" for Recipe - absorb the content explicitly          
    if (op == Serial::Operator::SelectIdea) {
       // Implicitly create/select an idea from a Thing inside context   
       auto verb = Verbs::Select(Recipe::Of("Idea", Langulus::Absorb, Abandon(content)))
@@ -1164,8 +1118,9 @@ size_t OperatorParser::ParseKeyword(
    }
    else if (op == Serial::Operator::SelectThing) {
       // Implicitly select an object by name from Thing in the context  
-      // The ambient Thing is supplied by the executor. A typed past placeholder
-      // instead requires a separate temporal producer, even in an immediate query.
+      // The ambient Thing is supplied by the executor. A typed past    
+      // placeholder instead requires a separate temporal producer,     
+      // even in an immediate query.                                    
       lhs.Compose(Verbs::Select{Recipe::Of("Thing", Langulus::Absorb, Abandon(content))});
    }
    else LglsFlowError("Not a supported keyword operator: ", GetOperatorToken(op));
@@ -1222,12 +1177,14 @@ size_t OperatorParser::ParseReflected(
       relevant, parsed_arguments, op.GetVerb().GetPrecedence(), optimize
    );
 
-   // Grouping doesn't evaluate its operands. Keep unresolved branches intact
-   // and reuse the parser's owned left operand when extending a list.
+   // Grouping doesn't evaluate its operands. Keep unresolved branches  
+   // intact and reuse the parser's owned left operand when extending a 
+   // list.                                                             
    if (optimize and op.IsVerb<Verbs::Conjunct>() and not op.GetCharge().IsFlowDependent()) {
       const bool disjunct = op.GetMass() < 0;
       const auto defaultMass = disjunct ? -Charge::DefaultMass : Charge::DefaultMass;
-      // Do not discard an explicit mass before nested flow charges are resolved.
+      // Do not discard an explicit mass before nested flow charges are 
+      // resolved.                                                      
       if (op.GetMass() == defaultMass
       or (IsCompileTimeOperand(lhs, true) and IsCompileTimeOperand(parsed_arguments, true))) {
          Flow::Inner::JoinConjunctOperands(lhs, parsed_arguments, disjunct);
@@ -1246,55 +1203,26 @@ size_t OperatorParser::ParseReflected(
       LglsVerboseFlowScoped("Attempting compile-time execution of {", op,
          "} (a.k.a. ", op.GetVerb().GetPositiveName(), ")");
 
-      // Next-execute the argument first                                
-      /*bool unusedSkipper = false;
-      Many unusedContext;
-      Many argument;
-      const Many flow = op.GetRHS();
-      if (Flow::Execute(flow, unusedContext, argument, true, unusedSkipper, true)) {
-         // Then the verb itself                                        
-         Many opSrcBackup = Move(op.GetLHS());
-         //Many opArgBackup = Move(op.GetRHS());
-
-         if (op.SetArgument(argument).In(lhs).Run()) {
+      // Argument didn't execute, but we could still try to             
+      // pre-compute the op. Like for example when conjuncting          
+      // two containers.                                                
+      //Many opSrcBackup = Move(op.GetLHS());
+      try {
+         // Integration marks nested verbs done, even if this           
+         // speculative compile-time execution later fails.             
+         auto integrated = Verb {Clone(op)};
+         if (Flow::ExecuteVerb({}, integrated, true)) {
             // The verb was executed at compile-time, so directly       
             // substitute LHS with the verb's output                    
-            LglsVerboseFlow("Verb was executed at compile time: ", op.GetOutput());
-            lhs = Move(op.GetOutput());
+            lhs = Move(integrated.GetOutput());
+            LglsVerboseFlow(Logger::DarkGreen, "Verb was executed at compile-time, resulting in {", lhs, '}');
             return progress;
          }
-         else {
-            op.In(Abandon(opSrcBackup));
-            //op.SetArgument(Abandon(opArgBackup));
-            IF_SAFE(op.GetOutput().Reset());
-         }
-      }
-      else {*/
-               // Argument didn't execute, but we could still try to          
-               // pre-compute the op. Like for example when conjuncting       
-               // two containers.                                             
-         //Many opSrcBackup = Move(op.GetLHS());
-         try {
-            // Integration marks nested verbs done, even if this speculative
-            // compile-time execution later fails.
-            auto integrated = Verb {Clone(op)};
-            if (Flow::ExecuteVerb({}, integrated, true)) {
-               // The verb was executed at compile-time, so directly       
-               // substitute LHS with the verb's output                    
-               lhs = Move(integrated.GetOutput());
-               LglsVerboseFlow(Logger::DarkGreen, "Verb was executed at compile-time, resulting in {", lhs, '}');
-               return progress;
-            }
-            else LglsVerbose(Warning, "Verb couldn't be run at compile-time (no satisfaction), and will propagate as: ", op);
+         else LglsVerbose(Warning, "Verb couldn't be run at compile-time (no satisfaction), and will propagate as: ", op);
 
-         } catch(...) {
-            LglsVerbose(Error, "Verb can't be run at compile-time (exception), and will propagate as: ", op);
-         }
-         /*else {
-            op.In(Abandon(opSrcBackup));
-            IF_SAFE(op.GetOutput().Reset());
-         }*/
-      //}
+      } catch(...) {
+         LglsVerbose(Error, "Verb can't be run at compile-time (exception), and will propagate as: ", op);
+      }
    }
 
    // Either compile-time execution is impossible, or we don't          

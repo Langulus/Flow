@@ -89,6 +89,8 @@ SCENARIO("Test factories on the stack") {
    }
 
    GIVEN("A factory with unique usage") {
+      // The factory can retain a pointer into this storage until teardown.
+      TMany<Producer> context;
       TFactoryUnique<Producible> factory;
 
       REQUIRE(factory.IsUnique == true);
@@ -140,7 +142,6 @@ SCENARIO("Test factories on the stack") {
       }
       
       WHEN("Two elements produced via descriptors, with parent on the heap") {
-         TMany<Producer> context;
          context.InsertDefault();
 
          const auto descriptor = Recipe::For<Producible>(
@@ -171,7 +172,11 @@ SCENARIO("Test factories on the stack") {
          //TODO Missing stuff shouldn't participate in hashing
          //const auto hash = descriptor.GetDescriptor().GetHash();
 
-         REQUIRE(context.GetUses() == 4);
+         #if LANGULUS_FEATURE(MANAGED_MEMORY)
+            REQUIRE(context.GetUses() == 4);
+         #else
+            REQUIRE(context.GetUses() == 1);
+         #endif
          REQUIRE(context[0].GetReferences() == 4);
          REQUIRE(creator.IsDone());
          REQUIRE(out1.GetCount() == 1);

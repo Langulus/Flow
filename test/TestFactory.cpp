@@ -543,5 +543,5 @@ SCENARIO("Nested factories and circular referencing") {
    wrappedProducer.Reset();
 
    REQUIRE(memoryState.Assert());
-   REQUIRE_FALSE(Allocator::CollectGarbage(true));
+   REQUIRE_FALSE(Allocator::CollectGarbage());
 }

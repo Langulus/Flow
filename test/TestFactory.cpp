@@ -258,6 +258,8 @@ SCENARIO("Test factories on the stack") {
 SCENARIO("Test factories on the heap") {
    static MemoryState memoryState;
 
+   // The factory can retain a pointer to the stack parent until teardown.
+   Producer context;
    TMany<Producer> wrappedProducer;
    wrappedProducer.InsertDefault();
    auto& producer = wrappedProducer[0];
@@ -440,7 +442,6 @@ SCENARIO("Test factories on the heap") {
       }
 
       WHEN("Two elements produced via descriptors, with parent on the stack") {
-         Producer context;
          const auto descriptor = Recipe::For<Producible>(
             Tags::Parent(&context), "test"
          );
@@ -487,7 +488,6 @@ SCENARIO("Test factories on the heap") {
          REQUIRE(factory.GetHashmap()[hash].GetCount() == 1);
          REQUIRE(factory.GetHashmap()[hash][0] == &factory.GetFrames()[0].GetRaw()[0]);*/
 
-         context.Reference(-1);
          const_cast<Producible&>(prototype).Reference(-1);
       }
 
@@ -495,6 +495,8 @@ SCENARIO("Test factories on the heap") {
    }
 
    wrappedProducer.Reset();
+   REQUIRE(context.GetReferences() == 1);
+   context.Reference(-1);
 
    REQUIRE(memoryState.Assert());
    REQUIRE_FALSE(Allocator::CollectGarbage());

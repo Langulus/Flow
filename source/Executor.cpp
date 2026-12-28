@@ -26,7 +26,7 @@
 #include <Langulus/Annies/Functional/Insert.hpp>
 #include <Langulus/Annies/Functional/Deepen.hpp>
 
-#define LglsVerboseEnabled 1
+#define LglsVerboseEnabled 0
 #include <Langulus/Logger/ToggleVerbose.hpp>
 
 using namespace Langulus;

@@ -40,7 +40,7 @@ using namespace Langulus;
 using namespace Langulus::Flow;
 
 
-#define LglsVerboseEnabled 1
+#define LglsVerboseEnabled 0
 #include <Langulus/Logger/ToggleVerbose.hpp>
 
 #define LglsVerboseFlow(...) \

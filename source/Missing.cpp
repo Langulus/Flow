@@ -363,7 +363,8 @@ void MissingFuture::Commit(Many const& linked, Temporal& flow) {
             if (not found) {
                Ref<Temporal> child;
                child.New(&flow);
-               found = stack.Merge(key, *child);
+               // Preserve ownership without relying on managed pointer lookup.
+               found = stack.Merge(key, Refer(child.GetHandle()));
             }
 
             LglsAssumeDev(found->mFuture, "Invalid future");

@@ -218,6 +218,24 @@ TEST_CASE("Timed verbs execute in deadline order and can be replayed") {
    }
 }
 
+TEST_CASE("Periodic verbs retain their sub-flow between updates") {
+   Temporal flow;
+   {
+      Verbs::Conjunct key {11_real};
+      key.SetRate(2_real).In(10_real);
+      flow.Push(key);
+   }
+
+   Many result;
+   REQUIRE(flow.Update(16ms, result));
+   REQUIRE(result.IsEmpty());
+   REQUIRE(flow.Update(16ms, result));
+   REQUIRE(result == Many {10_real, 11_real});
+   result.Reset();
+   REQUIRE(flow.Update(32ms, result));
+   REQUIRE(result == Many {10_real, 11_real});
+}
+
 TEST_CASE("A temporal flow can dump an empty referenced context") {
    Many owner {Text {"owner"}};
    Many payload;

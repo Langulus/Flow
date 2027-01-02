@@ -228,9 +228,9 @@ namespace
 
 using namespace Langulus::Flow;
 
-/// Parse code                                                                
-///   @param optimize whether or not to precompute anything that is           
-///      computable at compile-time.                                          
+/// Parse code.                                                               
+///   @param optimize whether to precompute anything computable at compile    
+///      time                                                                 
 ///   @return the parsed flow                                                 
 Many Code::Parse(bool optimize) const {
    // Make sure that all default tags are registered before parsing     
@@ -283,7 +283,6 @@ Many Code::Parse(bool optimize) const {
    (void)MetaVerbOf<Verbs::Lower>();
    (void)MetaVerbOf<Verbs::Greater>();
    (void)MetaVerbOf<Verbs::Multiply>();
-
    // Parse                                                             
    Many output;
    const auto parsed = UnknownParser::Parse(*this, output, 0, optimize);

@@ -6,6 +6,7 @@
 /// SPDX-License-Identifier: GPL-3.0-or-later                                 
 ///                                                                           
 #include "Common.hpp"
+#include <Langulus/CAPI/Annies.h>
 #include <Langulus/Testing/Dumping.hpp>
 #include <Langulus/Temporal.hpp>
 #include <Langulus/Verbs/Do.hpp>
@@ -18,6 +19,28 @@
 #include <Langulus/Verbs/Multiply.hpp>
 #include <limits>
 
+#if LANGULUS_FEATURE(MANAGED_REFLECTION)
+TEST_CASE("The parser folds C callback verbs when optimization is enabled") {
+   static unsigned calls = 0;
+   const LangulusRTTIVerbDescriptor descriptor {
+      "capifold", nullptr, nullptr, 6,
+      reinterpret_cast<const LangulusRTTIType*>(MetaDataOf<Real>().GetDefinition()),
+      [](void* self, LangulusVerb* verb) {
+         ++calls;
+         const Many output {5};
+         return *static_cast<Real const*>(self) == 3_real
+            and LangulusVerbSetOutput(verb, reinterpret_cast<LangulusMany const*>(&output))
+            and LangulusVerbDone(verb);
+      }
+   };
+   REQUIRE(LangulusVerbRegister(&descriptor));
+   const auto code = "3 capifold 4"_code;
+   REQUIRE(code.Parse(false).Is<Verb>());
+   CHECK(calls == 0);
+   CHECK(code.Parse() == Many {5});
+   CHECK(calls == 1);
+}
+#endif
 
 TEST_CASE("Built-in numbers support multiplication and division") {
    REQUIRE("2 * 3"_code.Parse() == Many {6_real});

@@ -41,7 +41,7 @@ TEST_CASE("Create retains its recipe ability with the core header") {
    REQUIRE(found != abilities.end());
    REQUIRE(found->second.binary);
    Verbs::Create reflected;
-   REQUIRE(found->second.binary(&recipe, reinterpret_cast<Verb&>(reflected)));
+   REQUIRE(found->second.binary(&recipe, reinterpret_cast<LangulusVerb*>(&reflected)));
    REQUIRE(reflected.GetOutput().Is<VerbTestProduct>());
 
    recipe.SetMass(0);
